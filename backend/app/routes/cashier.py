@@ -53,7 +53,7 @@ def get_bill(bill_or_order_id):
         receipt = cashier_service.get_receipt(real_id)
         return jsonify(receipt), 200
 
-    bill = cashier_service.get_bill_by_id(s)
+    bill = cashier_service.get_bill_by_id(s, prefer_order=True)
     return jsonify(bill), 200
 
 

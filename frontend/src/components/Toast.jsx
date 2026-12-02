@@ -8,7 +8,7 @@
  *   showToast("Item sent to kitchen!", "success");
  */
 
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useMemo } from "react";
 
 const ToastContext = createContext(null);
 
@@ -31,6 +31,16 @@ export function ToastProvider({ children }) {
       }
     },
     [removeToast]
+  );
+
+  const success = useCallback((message, duration) => showToast(message, "success", duration), [showToast]);
+  const error = useCallback((message, duration) => showToast(message, "error", duration), [showToast]);
+  const info = useCallback((message, duration) => showToast(message, "info", duration), [showToast]);
+  const warning = useCallback((message, duration) => showToast(message, "warning", duration), [showToast]);
+
+  const contextValue = useMemo(
+    () => ({ showToast, success, error, info, warning }),
+    [showToast, success, error, info, warning]
   );
 
   const toastContainerStyle = {
@@ -73,6 +83,13 @@ export function ToastProvider({ children }) {
           color: "var(--pill-red-text)",
           borderColor: "var(--pill-red-border)",
         };
+      case "warning":
+        return {
+          ...base,
+          backgroundColor: "var(--pill-amber-bg)",
+          color: "var(--pill-amber-text)",
+          borderColor: "var(--pill-amber-border)",
+        };
       default:
         return {
           ...base,
@@ -84,7 +101,7 @@ export function ToastProvider({ children }) {
   };
 
   return (
-    <ToastContext.Provider value={{ showToast }}>
+    <ToastContext.Provider value={contextValue}>
       {children}
       <div style={toastContainerStyle}>
         {toasts.map((t) => (

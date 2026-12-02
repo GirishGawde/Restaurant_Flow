@@ -38,6 +38,12 @@ export function MenuBrowser() {
   const [activeOrderId, setActiveOrderId] = useState(stateOrderId || null);
 
   useEffect(() => {
+    if (stateOrderId) {
+      setActiveOrderId(stateOrderId);
+    }
+  }, [stateOrderId]);
+
+  useEffect(() => {
     let isMounted = true;
     const load = async () => {
       try {

@@ -6,10 +6,10 @@
  */
 
 /**
- * Formats a numeric price into a currency string (e.g. $14.50).
+ * Formats a numeric price into a currency string (e.g. ₹14.50).
  * Handles numbers or numeric string representations safely.
  */
-export function formatMoney(amount, currency = "$") {
+export function formatMoney(amount, currency = "₹") {
   if (amount === null || amount === undefined || isNaN(Number(amount))) {
     return `${currency}0.00`;
   }

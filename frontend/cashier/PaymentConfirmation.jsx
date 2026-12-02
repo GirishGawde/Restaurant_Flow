@@ -45,7 +45,7 @@ export function PaymentConfirmation({
       return (
         "Paid by: " +
         bill.payment.payers
-          .map((p) => `${p.method.toUpperCase()} ($${p.amount.toFixed(2)})`)
+          .map((p) => `${p.method.toUpperCase()} (₹${p.amount.toFixed(2)})`)
           .join(", ")
       );
     }
@@ -162,7 +162,7 @@ export function PaymentConfirmation({
                   {item.quantity} × {item.name}
                 </span>
                 <span className="cashier-receipt-item-price">
-                  ${item.total_price.toFixed(2)}
+                  ₹{item.total_price.toFixed(2)}
                 </span>
               </div>
             ))}
@@ -172,14 +172,14 @@ export function PaymentConfirmation({
             {/* Subtotal */}
             <div className="cashier-receipt-subtotal-row">
               <span>Subtotal</span>
-              <span>${(bill.subtotal || 63.5).toFixed(2)}</span>
+              <span>₹{Number(bill.subtotal ?? 0).toFixed(2)}</span>
             </div>
 
             {/* Discount */}
-            {bill.promotion && (
+            {(bill.promotion || Number(bill.discount ?? 0) > 0) && (
               <div className="cashier-receipt-discount-row">
-                <span>Discount {bill.promotion.code}</span>
-                <span>-${(bill.promotion.discount_amount || 6.35).toFixed(2)}</span>
+                <span>Discount {bill.promotion?.code || ""}</span>
+                <span>-₹{Number(bill.promotion?.discount_amount ?? bill.discount ?? 0).toFixed(2)}</span>
               </div>
             )}
 
@@ -187,7 +187,7 @@ export function PaymentConfirmation({
             <div className="cashier-receipt-total-row">
               <span className="cashier-receipt-total-label">Total</span>
               <span className="cashier-receipt-total-price">
-                ${(bill.total_amount || 57.15).toFixed(2)}
+                ₹{Number(bill.total_amount ?? 0).toFixed(2)}
               </span>
             </div>
 
@@ -197,7 +197,7 @@ export function PaymentConfirmation({
             {/* Cash tendered & Change due if cash was paid */}
             {bill.payment?.method === "cash" && bill.payment?.cash_tendered && (
               <div style={{ fontSize: "0.75rem", color: "var(--cashier-text-muted)", marginTop: "4px" }}>
-                Tendered: ${bill.payment.cash_tendered.toFixed(2)} · Change: ${bill.payment.change_due?.toFixed(2) || "0.00"}
+                Tendered: ₹{bill.payment.cash_tendered.toFixed(2)} · Change: ₹{bill.payment.change_due?.toFixed(2) || "0.00"}
               </div>
             )}
 

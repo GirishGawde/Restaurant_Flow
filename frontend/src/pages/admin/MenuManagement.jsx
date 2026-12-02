@@ -397,7 +397,7 @@ export function MenuManagement() {
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--spacing-sm)" }}>
-              <FormField label="Price ($)" id="itemPrice" required>
+              <FormField label="Price (₹)" id="itemPrice" required>
                 <input
                   id="itemPrice"
                   type="number"

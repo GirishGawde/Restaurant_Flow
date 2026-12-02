@@ -26,8 +26,6 @@ export function TopBar({ pageTitle }) {
 
   const adminNavItems = [
     { label: "Dashboard", path: "/admin/dashboard" },
-    { label: "Kitchen Display", path: "/kitchen/board" },
-    { label: "Stations", path: "/kitchen/stations" },
     { label: "Menu", path: "/admin/menu" },
     { label: "Staff", path: "/admin/staff" },
     { label: "Reports", path: "/admin/reports" },

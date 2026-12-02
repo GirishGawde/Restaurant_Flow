@@ -62,8 +62,8 @@ export function Reports() {
     // Summary Section
     csvContent += "REPORT SUMMARY\n";
     csvContent += `Date Range,${dateRange}\nSection,${section}\n`;
-    csvContent += `Total Revenue,$${summary.revenue || 0}\nTotal Orders,${summary.total_orders || 0}\n`;
-    csvContent += `Average Bill,$${summary.avg_bill || 0}\nTable Turnover,${summary.table_turnover || 0}x\n\n`;
+    csvContent += `Total Revenue,₹${summary.revenue || 0}\nTotal Orders,${summary.total_orders || 0}\n`;
+    csvContent += `Average Bill,₹${summary.avg_bill || 0}\nTable Turnover,${summary.table_turnover || 0}x\n\n`;
 
     // Sales by Day
     csvContent += "SALES BY DAY\nDate,Day,Sales,Orders\n";
@@ -287,7 +287,7 @@ export function Reports() {
                     fontWeight="600"
                     fill="#1B1B1B"
                   >
-                    ${d.sales >= 1000 ? `${(d.sales / 1000).toFixed(1)}k` : d.sales}
+                    ₹{d.sales >= 1000 ? `${(d.sales / 1000).toFixed(1)}k` : d.sales}
                   </text>
 
                   {/* Label below axis */}

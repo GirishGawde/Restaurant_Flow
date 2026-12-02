@@ -206,10 +206,10 @@ export function Dashboard() {
             Today's Sales
           </span>
           <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--color-text-main)", margin: "4px 0" }}>
-            {formatMoney(stats.today_sales || 2845.5)}
+            {formatMoney(stats.today_sales ?? 0)}
           </div>
           <div style={{ fontSize: "0.825rem", color: "var(--color-text-muted)" }}>
-            <strong>{stats.paid_orders || 42}</strong> paid orders · Avg <strong>{formatMoney(stats.avg_bill || 67.75)}</strong>
+            <strong>{stats.paid_orders ?? 0}</strong> paid orders · Avg <strong>{formatMoney(stats.avg_bill ?? 0)}</strong>
           </div>
         </Card>
 
@@ -219,10 +219,10 @@ export function Dashboard() {
             Occupied Tables
           </span>
           <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--color-text-main)", margin: "4px 0" }}>
-            {stats.occupied_tables || 6} <span style={{ fontSize: "1.1rem", fontWeight: 400, color: "var(--color-text-muted)" }}>/ {stats.total_tables || 18}</span>
+            {stats.occupied_tables ?? 0} <span style={{ fontSize: "1.1rem", fontWeight: 400, color: "var(--color-text-muted)" }}>/ {stats.total_tables ?? 18}</span>
           </div>
           <div style={{ fontSize: "0.825rem", color: "var(--color-text-muted)" }}>
-            {stats.free_tables || 10} free · {stats.reserved_tables || 1} reserved · {stats.needs_cleaning_tables || 1} attention
+            {stats.free_tables ?? 0} free · {stats.reserved_tables ?? 0} reserved · {stats.needs_cleaning_tables ?? 0} attention
           </div>
         </Card>
 
@@ -232,10 +232,10 @@ export function Dashboard() {
             Active Orders
           </span>
           <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--color-text-main)", margin: "4px 0" }}>
-            {stats.active_orders || 8}
+            {stats.active_orders ?? 0}
           </div>
           <div style={{ fontSize: "0.825rem", color: "var(--color-text-muted)" }}>
-            Serving <strong>{stats.active_guests || 26}</strong> seated guests
+            Serving <strong>{stats.active_guests ?? 0}</strong> seated guests
           </div>
         </Card>
 
@@ -250,10 +250,10 @@ export function Dashboard() {
             </StatusPill>
           </div>
           <div style={{ fontSize: "1.75rem", fontWeight: 700, color: "var(--color-text-main)", margin: "4px 0" }}>
-            {stats.kitchen_load_percent || 60}%
+            {stats.kitchen_load_percent ?? 0}%
           </div>
           <div style={{ fontSize: "0.825rem", color: "var(--color-text-muted)" }}>
-            {stats.kitchen_items_active || 12} / {stats.kitchen_capacity || 20} items active
+            {stats.kitchen_items_active ?? 0} / {stats.kitchen_capacity ?? 20} items active
           </div>
         </Card>
       </div>
@@ -317,19 +317,19 @@ export function Dashboard() {
           >
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <span style={{ width: 10, height: 10, backgroundColor: "#FFFFFF", border: "1px solid var(--color-border)", borderRadius: "2px" }} />
-              <span>Free ({stats.free_tables || 10})</span>
+              <span>Free ({stats.free_tables ?? 0})</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <span style={{ width: 10, height: 10, backgroundColor: "var(--color-primary)", borderRadius: "2px" }} />
-              <span>Occupied ({stats.occupied_tables || 6})</span>
+              <span>Occupied ({stats.occupied_tables ?? 0})</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <span style={{ width: 10, height: 10, backgroundColor: "var(--pill-amber-bg)", border: "1px solid var(--pill-amber-border)", borderRadius: "2px" }} />
-              <span>Reserved ({stats.reserved_tables || 1})</span>
+              <span>Reserved ({stats.reserved_tables ?? 0})</span>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
               <span style={{ width: 10, height: 10, backgroundColor: "var(--pill-red-bg)", border: "1px solid var(--pill-red-border)", borderRadius: "2px" }} />
-              <span>Needs Cleaning ({stats.needs_cleaning_tables || 1})</span>
+              <span>Needs Cleaning ({stats.needs_cleaning_tables ?? 0})</span>
             </div>
           </div>
         </Card>
@@ -347,10 +347,10 @@ export function Dashboard() {
           <div style={{ marginBottom: "var(--spacing-md)" }}>
             <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", marginBottom: "6px" }}>
               <span style={{ fontWeight: 600 }}>
-                {kitchen.items_active || 12} / {kitchen.capacity || 20} items active
+                {kitchen.items_active ?? 0} / {kitchen.capacity ?? 20} items active
               </span>
               <span style={{ color: "var(--color-text-muted)" }}>
-                {kitchen.active_orders || 3} orders in queue
+                {kitchen.active_orders ?? 0} orders in queue
               </span>
             </div>
 
@@ -367,7 +367,7 @@ export function Dashboard() {
             >
               <div
                 style={{
-                  width: `${Math.min(100, ((kitchen.items_active || 12) / (kitchen.capacity || 20)) * 100)}%`,
+                  width: `${Math.min(100, ((kitchen.items_active ?? 0) / (kitchen.capacity ?? 20)) * 100)}%`,
                   height: "100%",
                   backgroundColor: kitchen.status_pill === "Busy" ? "var(--pill-amber-text)" : "var(--color-primary)",
                   borderRadius: "var(--radius-pill)",
@@ -388,16 +388,16 @@ export function Dashboard() {
           >
             <div style={{ backgroundColor: "var(--color-bg-page)", padding: "10px", borderRadius: "var(--radius-md)", textAlign: "center" }}>
               <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", display: "block" }}>Queued</span>
-              <span style={{ fontSize: "1.25rem", fontWeight: 700 }}>{kitchen.queued || 4}</span>
+              <span style={{ fontSize: "1.25rem", fontWeight: 700 }}>{kitchen.queued ?? 0}</span>
             </div>
             <div style={{ backgroundColor: "var(--color-bg-page)", padding: "10px", borderRadius: "var(--radius-md)", textAlign: "center" }}>
               <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", display: "block" }}>Cooking</span>
-              <span style={{ fontSize: "1.25rem", fontWeight: 700 }}>{kitchen.cooking || 6}</span>
+              <span style={{ fontSize: "1.25rem", fontWeight: 700 }}>{kitchen.cooking ?? 0}</span>
             </div>
             <div style={{ backgroundColor: "var(--color-bg-page)", padding: "10px", borderRadius: "var(--radius-md)", textAlign: "center" }}>
               <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", display: "block" }}>Ready</span>
               <span style={{ fontSize: "1.25rem", fontWeight: 700, color: "var(--pill-green-text)" }}>
-                {kitchen.ready || 2}
+                {kitchen.ready ?? 0}
               </span>
             </div>
           </div>
@@ -416,9 +416,9 @@ export function Dashboard() {
           >
             <span style={{ color: "var(--color-text-muted)" }}>Oldest ticket waiting:</span>
             <span style={{ fontWeight: 600 }}>
-              {kitchen.oldest_ticket_age_min || 14}m{" "}
+              {kitchen.oldest_ticket_age_min ?? 0}m{" "}
               <span style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", fontWeight: 400 }}>
-                (target: {kitchen.target_prep_min || 20}m)
+                (target: {kitchen.target_prep_min ?? 20}m)
               </span>
             </span>
           </div>

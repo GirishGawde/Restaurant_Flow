@@ -21,24 +21,26 @@ export function SplitBill({
   onBackToBill,
   initialMismatch = false, // If true, opens in Screen 14.1 mismatch state
 }) {
-  const billTotal = Number((bill.total_amount || 57.15).toFixed(2));
+  const billTotal = Number((Number(bill.total_amount ?? 0)).toFixed(2));
   const [payerCount, setPayerCount] = useState(3);
   const [splitMode, setSplitMode] = useState("equal"); // 'equal' | 'item' | 'custom'
 
-  // Initialize payers
+  // Initialize payers dynamically from actual billTotal
   const [payers, setPayers] = useState(() => {
+    const count = 3;
+    const baseShare = Math.floor((billTotal / count) * 100) / 100;
+    const remainder = Number((billTotal - baseShare * count).toFixed(2));
     if (initialMismatch) {
       return [
-        { id: 1, name: "", amount: "19.05", method: "card", assignedItems: [] },
-        { id: 2, name: "", amount: "19.05", method: "cash", assignedItems: [] },
-        { id: 3, name: "", amount: "19.00", method: "upi", assignedItems: [] }, // $0.05 short!
+        { id: 1, name: "", amount: (baseShare + remainder).toFixed(2), method: "card", assignedItems: [] },
+        { id: 2, name: "", amount: baseShare.toFixed(2), method: "cash", assignedItems: [] },
+        { id: 3, name: "", amount: Math.max(0, baseShare - 0.05).toFixed(2), method: "upi", assignedItems: [] },
       ];
     }
-    // Default 3 equal payers matching Screen 14 wireframe
     return [
-      { id: 1, name: "", amount: "19.05", method: "card", assignedItems: [] },
-      { id: 2, name: "", amount: "19.05", method: "cash", assignedItems: [] },
-      { id: 3, name: "", amount: "19.05", method: "upi", assignedItems: [] },
+      { id: 1, name: "", amount: (baseShare + remainder).toFixed(2), method: "card", assignedItems: [] },
+      { id: 2, name: "", amount: baseShare.toFixed(2), method: "cash", assignedItems: [] },
+      { id: 3, name: "", amount: baseShare.toFixed(2), method: "upi", assignedItems: [] },
     ];
   });
 
@@ -206,7 +208,7 @@ export function SplitBill({
           <div className="cashier-card">
             {/* Green Header Banner */}
             <div className="cashier-card-banner">
-              <span>Split Bill • ${billTotal.toFixed(2)}</span>
+              <span>Split Bill • ₹{billTotal.toFixed(2)}</span>
               <span className="cashier-order-badge">Order #{bill.order_id || 1042}</span>
             </div>
 
@@ -278,7 +280,7 @@ export function SplitBill({
                         fontSize: "0.85rem",
                       }}
                     >
-                      <span>{it.quantity} × {it.name} (${it.total_price.toFixed(2)})</span>
+                      <span>{it.quantity} × {it.name} (₹{it.total_price.toFixed(2)})</span>
                       <select
                         style={{ padding: "4px 8px", borderRadius: "4px", border: "1px solid var(--cashier-border)", fontSize: "0.8rem" }}
                         value={payers.findIndex((p) => p.assignedItems.includes(it.order_item_id))}
@@ -323,7 +325,7 @@ export function SplitBill({
                     <div>
                       <span className="cashier-payer-field-label">AMOUNT</span>
                       <div className={`cashier-amount-input-box ${isPayerMismatch ? "mismatch" : ""}`}>
-                        <span className="cashier-amount-currency">$</span>
+                        <span className="cashier-amount-currency">₹</span>
                         <input
                           type="number"
                           step="0.01"
@@ -367,7 +369,7 @@ export function SplitBill({
               <div className="cashier-summary-row">
                 <span style={{ color: "var(--cashier-text-muted)" }}>Bill total</span>
                 <span style={{ fontWeight: 700, fontSize: "1.1rem" }}>
-                  ${billTotal.toFixed(2)}
+                  ₹{billTotal.toFixed(2)}
                 </span>
               </div>
 
@@ -386,7 +388,7 @@ export function SplitBill({
                   >
                     <span>{p.name ? `${p.name} (Payer ${idx + 1})` : `Payer ${idx + 1}`}</span>
                     <span style={{ fontWeight: 600, color: "var(--cashier-text-main)" }}>
-                      ${(parseFloat(p.amount) || 0).toFixed(2)}
+                      ₹{(parseFloat(p.amount) || 0).toFixed(2)}
                     </span>
                   </div>
                 ))}
@@ -410,7 +412,7 @@ export function SplitBill({
                     color: isMatch ? "var(--cashier-primary)" : "var(--cashier-danger)",
                   }}
                 >
-                  ${splitTotal.toFixed(2)}
+                  ₹{splitTotal.toFixed(2)}
                 </span>
               </div>
 
@@ -425,8 +427,8 @@ export function SplitBill({
                   <span>✗</span>
                   <span>
                     {diff > 0
-                      ? `Short by $${diff.toFixed(2)} – totals do not match`
-                      : `Over by $${Math.abs(diff).toFixed(2)} – totals do not match`}
+                      ? `Short by ₹${diff.toFixed(2)} – totals do not match`
+                      : `Over by ₹${Math.abs(diff).toFixed(2)} – totals do not match`}
                   </span>
                 </div>
               )}

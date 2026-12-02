@@ -7,12 +7,82 @@ Authentication and role-based authorization helpers.
 - @require_role(*roles): decorator enforcing staff role permissions for endpoints.
 """
 
+import base64
 from functools import wraps
+import hashlib
+import json
+import threading
+import time
 from flask import request, g
 import requests
 from app.config import Config
 from app.db import run_in_transaction
 from app.errors import unauthorized, forbidden
+
+# Persistent HTTP session for connection keep-alive to Supabase Auth
+_http_session = requests.Session()
+
+# Short-lived in-memory cache of verified Bearer tokens -> staff dict
+# Avoids hitting Supabase Auth + DB on every button click while remaining bounded.
+_TOKEN_CACHE_TTL_SEC = 120
+_TOKEN_CACHE_MAX_SIZE = 256
+_token_cache_lock = threading.Lock()
+_token_cache = {}
+
+
+def invalidate_auth_cache():
+    """Clears cached verified tokens (called when staff roles/active flags change)."""
+    with _token_cache_lock:
+        _token_cache.clear()
+
+
+def _extract_jwt_exp(token):
+    """Best-effort decode of JWT `exp` timestamp without external crypto dependencies."""
+    try:
+        parts = token.split(".")
+        if len(parts) != 3:
+            return None
+        payload_b64 = parts[1] + "=" * (-len(parts[1]) % 4)
+        payload = json.loads(base64.urlsafe_b64decode(payload_b64).decode("utf-8"))
+        exp = payload.get("exp")
+        return float(exp) if exp is not None else None
+    except Exception:
+        return None
+
+
+def _get_cached_user(token):
+    token_key = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    now = time.time()
+    with _token_cache_lock:
+        entry = _token_cache.get(token_key)
+        if not entry:
+            return None
+        expires_at, user_dict = entry
+        if now >= expires_at:
+            _token_cache.pop(token_key, None)
+            return None
+        return dict(user_dict)
+
+
+def _set_cached_user(token, user_dict):
+    token_key = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    now = time.time()
+    cache_until = now + _TOKEN_CACHE_TTL_SEC
+    jwt_exp = _extract_jwt_exp(token)
+    if jwt_exp is not None:
+        cache_until = min(cache_until, jwt_exp)
+    if cache_until <= now:
+        return
+
+    with _token_cache_lock:
+        if len(_token_cache) >= _TOKEN_CACHE_MAX_SIZE:
+            # Drop expired entries first; if still full, clear oldest
+            expired = [k for k, (exp, _) in _token_cache.items() if now >= exp]
+            for k in expired:
+                _token_cache.pop(k, None)
+            if len(_token_cache) >= _TOKEN_CACHE_MAX_SIZE:
+                _token_cache.pop(next(iter(_token_cache)), None)
+        _token_cache[token_key] = (cache_until, dict(user_dict))
 
 
 def get_current_user():
@@ -83,7 +153,14 @@ def get_current_user():
     if not Config.SUPABASE_URL or not Config.SUPABASE_ANON_KEY:
         raise unauthorized("Supabase auth credentials not configured on backend")
 
-    # Verify token with Supabase Auth GET /auth/v1/user
+    # Fast path: return verified user from bounded short-lived cache
+    cached_user = _get_cached_user(token)
+    if cached_user is not None:
+        g.user = cached_user
+        g.staff = cached_user
+        return cached_user
+
+    # Verify token with Supabase Auth GET /auth/v1/user (reusing keep-alive HTTPS session)
     verify_url = f"{Config.SUPABASE_URL}/auth/v1/user"
     headers = {
         "Authorization": f"Bearer {token}",
@@ -91,7 +168,7 @@ def get_current_user():
     }
 
     try:
-        response = requests.get(verify_url, headers=headers, timeout=5)
+        response = _http_session.get(verify_url, headers=headers, timeout=5)
     except Exception as e:
         raise unauthorized(f"Failed to reach Supabase Auth server: {str(e)}")
 
@@ -123,6 +200,8 @@ def get_current_user():
 
     user_dict = dict(staff)
     user_dict["staff_id"] = str(user_dict["staff_id"])
+
+    _set_cached_user(token, user_dict)
 
     # Store on Flask context g for access in views
     g.user = user_dict

@@ -54,12 +54,13 @@ def _to_float(val):
     return float(val)
 
 
-def parse_bill_id(raw_id):
+def parse_bill_id(raw_id, prefer_order=False):
     """
     Resolves flexible bill identifiers:
     - integer bill_id (e.g. 1, 1042)
     - string receipt_no (e.g. 'R-1001', 'R-1042')
     - string order identifier (e.g. 'ORD-101', 'ORD-2')
+    When prefer_order=True (used by GET /bills/<order_id>), matches order_id first.
     """
     s = str(raw_id).strip()
 
@@ -82,18 +83,25 @@ def parse_bill_id(raw_id):
             except ValueError:
                 pass
 
-        # Try as plain integer (could be bill_id or order_id)
+        # Try as plain integer (order_id first when prefer_order=True, else bill_id first)
         try:
             num = int(s)
-            cur.execute("SELECT bill_id FROM bill WHERE bill_id = %s;", (num,))
-            row = cur.fetchone()
-            if row:
-                return row["bill_id"]
-
-            cur.execute("SELECT bill_id FROM bill WHERE order_id = %s;", (num,))
-            row = cur.fetchone()
-            if row:
-                return row["bill_id"]
+            queries = (
+                [
+                    "SELECT bill_id FROM bill WHERE order_id = %s;",
+                    "SELECT bill_id FROM bill WHERE bill_id = %s;",
+                ]
+                if prefer_order
+                else [
+                    "SELECT bill_id FROM bill WHERE bill_id = %s;",
+                    "SELECT bill_id FROM bill WHERE order_id = %s;",
+                ]
+            )
+            for q in queries:
+                cur.execute(q, (num,))
+                row = cur.fetchone()
+                if row:
+                    return row["bill_id"]
         except ValueError:
             pass
 
@@ -140,6 +148,8 @@ def get_open_bills():
                 WHERE p.bill_id = b.bill_id
             ) pd ON true
             WHERE b.status IN ('unpaid', 'partially_paid')
+              AND o.status NOT IN ('closed', 'cancelled')
+              AND b.total_amount > 0
             ORDER BY b.created_at ASC;
             """
         )
@@ -155,14 +165,17 @@ def get_open_bills():
                 "table_no": r["table_no"],
                 "section": r["section"],
                 "guests": r["guests"],
+                "waiter": r["waiter_name"],
                 "waiter_name": r["waiter_name"],
                 "subtotal": _to_float(r["subtotal"]),
                 "discount": _to_float(r["discount"]),
+                "total": _to_float(r["total_amount"]),
                 "total_amount": _to_float(r["total_amount"]),
                 "paid_amount": _to_float(r["paid_amount"]),
                 "balance_due": _to_float(r["balance_due"]),
                 "status": r["status"],
                 "opened_at": _format_time(r["order_created_at"] or r["created_at"]),
+                "requested_at": _format_time(r["created_at"]),
                 "bill_requested_at": _format_time(r["created_at"]),
                 "items_count": r["items_count"],
             }
@@ -171,13 +184,13 @@ def get_open_bills():
     return bills
 
 
-def get_bill_by_id(bill_or_order_id):
+def get_bill_by_id(bill_or_order_id, prefer_order=False):
     """
     Screen 13: Bill and Payment Details
     Returns full bill details with items, kitchen ticket served timestamps,
     applied promotion details, payment breakdown, and history timeline.
     """
-    bill_id = parse_bill_id(bill_or_order_id)
+    bill_id = parse_bill_id(bill_or_order_id, prefer_order=prefer_order)
 
     with run_in_transaction() as cur:
         # 1. Fetch bill, order, table, waiter info
@@ -235,13 +248,14 @@ def get_bill_by_id(bill_or_order_id):
                 oi.quantity,
                 oi.unit_price,
                 (oi.quantity * oi.unit_price) AS line_total,
-                COALESCE(kt.station, mi.station, 'Kitchen') AS station,
+                COALESCE(st.s_name, 'Kitchen') AS station,
                 kt.served_at,
                 oi.notes,
                 oi.status AS item_status
             FROM order_item oi
             JOIN menu_item mi ON mi.item_id = oi.item_id
             LEFT JOIN kitchen_ticket kt ON kt.order_item_id = oi.order_item_id
+            LEFT JOIN station st ON st.station_id = COALESCE(kt.station_id, mi.station_id)
             WHERE oi.order_id = %s AND oi.status <> 'cancelled'
             ORDER BY oi.order_item_id ASC;
             """,
@@ -292,7 +306,7 @@ def get_bill_by_id(bill_or_order_id):
         label = (
             f"{int(b['promo_value'])}% staff discount"
             if b["promo_kind"] == "percentage"
-            else f"${_to_float(b['promo_value']):.2f} discount voucher"
+            else f"₹{_to_float(b['promo_value']):.2f} discount voucher"
         )
         promotion = {
             "promo_id": b["promo_id"],
@@ -371,7 +385,7 @@ def get_bill_by_id(bill_or_order_id):
         history.append(
             {
                 "time": _format_time(b["bill_created_at"]),
-                "text": f"{promotion['code']} discount applied (-${promotion['discount_amount']:.2f})",
+                "text": f"{promotion['code']} discount applied (-₹{promotion['discount_amount']:.2f})",
                 "type": "promo",
             }
         )
@@ -506,7 +520,7 @@ def check_promo(code):
     label = (
         f"{int(row['value'])}% staff discount"
         if row["kind"] == "percentage"
-        else f"${_to_float(row['value']):.2f} discount voucher"
+        else f"₹{_to_float(row['value']):.2f} discount voucher"
     )
 
     return {
@@ -630,12 +644,12 @@ def record_single_payment(bill_id, payment_data, cashier_id):
                 ),
             )
 
-        # 2. Ensure order is ready for payment (set status to bill_requested if open)
+        # 2. Ensure order is ready for payment (set status to bill_requested if open/in_kitchen/served)
         cur.execute(
             """
             UPDATE orders
             SET status = 'bill_requested'
-            WHERE order_id = %s AND status = 'open';
+            WHERE order_id = %s AND status IN ('open', 'in_kitchen', 'served');
             """,
             (bill_row["order_id"],),
         )
@@ -776,7 +790,7 @@ def record_split_payments(bill_id, payers, cashier_id):
             """
             UPDATE orders
             SET status = 'bill_requested'
-            WHERE order_id = %s AND status = 'open';
+            WHERE order_id = %s AND status IN ('open', 'in_kitchen', 'served');
             """,
             (bill_row["order_id"],),
         )
@@ -797,8 +811,8 @@ def record_split_payments(bill_id, payers, cashier_id):
                 bill_tot = float(bill_row["total_amount"])
                 diff = round(bill_tot - total_assigned, 2)
                 raise conflict(
-                    f"Split mismatch: Assigned total ${total_assigned:.2f} does not match "
-                    f"bill total ${bill_tot:.2f} ({'Short' if diff > 0 else 'Over'} by ${abs(diff):.2f}).",
+                    f"Split mismatch: Assigned total ₹{total_assigned:.2f} does not match "
+                    f"bill total ₹{bill_tot:.2f} ({'Short' if diff > 0 else 'Over'} by ₹{abs(diff):.2f}).",
                     code="SPLIT_MISMATCH",
                     extra={"difference": str(diff)},
                 )

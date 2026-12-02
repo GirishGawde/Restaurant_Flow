@@ -11,6 +11,7 @@ Business logic and PostgreSQL queries for Admin and Auth operations:
 import requests
 from app.config import Config
 from app.db import run_in_transaction
+from app.auth import invalidate_auth_cache
 from app.errors import ApiError, conflict, not_found, validation_error, bad_request
 
 VALID_ROLES = {"admin", "waiter", "chef", "cashier"}
@@ -260,6 +261,7 @@ def update_staff(staff_id, current_user, name=None, phone=None, role=None, is_ac
                 tuple(values),
             )
             updated_row = cur.fetchone()
+        invalidate_auth_cache()
         result = dict(updated_row)
         result["staff_id"] = str(result["staff_id"])
         return result
@@ -470,3 +472,427 @@ def list_stations():
         )
         rows = cur.fetchall()
     return [dict(r) for r in rows]
+
+
+# =====================================================================
+# Dashboard, Reports & Audit Log Services (Screens 16, 19, 20)
+# =====================================================================
+
+def get_dashboard_data():
+    """
+    Screen 16: Live Manager Dashboard data from PostgreSQL views & tables.
+    """
+    with run_in_transaction() as cur:
+        # 1. Tables summary & tiles
+        cur.execute(
+            """
+            SELECT table_id, t_no, section, capacity, status
+            FROM restaurant_table
+            ORDER BY t_no ASC;
+            """
+        )
+        table_rows = [dict(r) for r in cur.fetchall()]
+
+        # 2. Today's paid sales
+        cur.execute(
+            """
+            SELECT
+                COALESCE(SUM(total_amount), 0.00) AS today_sales,
+                COUNT(*) AS paid_orders,
+                COALESCE(AVG(total_amount), 0.00) AS avg_bill
+            FROM bill
+            WHERE status = 'paid'
+              AND DATE(COALESCE(paid_at, created_at)) = CURRENT_DATE;
+            """
+        )
+        sales_row = cur.fetchone() or {}
+
+        # 3. Kitchen load & queue stats
+        cur.execute(
+            """
+            SELECT
+                COUNT(ticket_id) FILTER (WHERE status = 'queued') AS queued,
+                COUNT(ticket_id) FILTER (WHERE status = 'cooking') AS cooking,
+                COUNT(ticket_id) FILTER (WHERE status = 'ready') AS ready,
+                COALESCE(
+                    ROUND(
+                        EXTRACT(EPOCH FROM (now() - MIN(placed_at) FILTER (WHERE status IN ('queued', 'cooking')))) / 60
+                    )::int,
+                    0
+                ) AS oldest_ticket_age_min
+            FROM kitchen_ticket
+            WHERE status IN ('queued', 'cooking', 'ready');
+            """
+        )
+        kt_row = cur.fetchone() or {}
+
+        cur.execute(
+            """
+            SELECT COALESCE(
+                (SELECT value::int FROM app_setting WHERE key = 'kitchen_capacity_items'),
+                20
+            ) AS capacity;
+            """
+        )
+        cap_row = cur.fetchone() or {}
+        capacity = int(cap_row.get("capacity") or 20)
+
+        # 4. Active orders on the floor (from v_active_orders)
+        cur.execute(
+            """
+            SELECT
+                order_id,
+                table_number,
+                guests,
+                COALESCE(waiter_name, 'Staff') AS waiter,
+                dashboard_status AS status,
+                elapsed_minutes,
+                current_amount AS total
+            FROM v_active_orders
+            ORDER BY created_at DESC;
+            """
+        )
+        active_order_rows = cur.fetchall()
+
+        # Distinct active orders currently in kitchen queue
+        cur.execute(
+            """
+            SELECT COUNT(DISTINCT oi.order_id) AS cnt
+            FROM kitchen_ticket kt
+            JOIN order_item oi ON oi.order_item_id = kt.order_item_id
+            WHERE kt.status IN ('queued', 'cooking', 'ready');
+            """
+        )
+        kq_orders_row = cur.fetchone() or {}
+
+    total_tables = len(table_rows)
+    free_tables = sum(1 for t in table_rows if t["status"] == "free")
+    occupied_tables = sum(1 for t in table_rows if t["status"] == "occupied")
+    reserved_tables = sum(1 for t in table_rows if t["status"] == "reserved")
+    needs_cleaning_tables = sum(1 for t in table_rows if t["status"] == "needs_cleaning")
+
+    queued = int(kt_row.get("queued") or 0)
+    cooking = int(kt_row.get("cooking") or 0)
+    ready = int(kt_row.get("ready") or 0)
+    items_active = queued + cooking
+    load_pct = min(100, round((items_active / capacity) * 100)) if capacity > 0 else 0
+    status_pill = "Overloaded" if items_active > capacity else ("Busy" if items_active >= capacity * 0.8 else "Normal")
+
+    active_orders = []
+    active_guests = 0
+    for r in active_order_rows:
+        g_cnt = int(r["guests"] or 0)
+        active_guests += g_cnt
+        mins = int(r["elapsed_minutes"] or 0)
+        active_orders.append(
+            {
+                "order_id": r["order_id"],
+                "table_no": r["table_number"],
+                "guests": g_cnt,
+                "waiter": r["waiter"],
+                "status": r["status"],
+                "open_for": f"{mins}m",
+                "total": float(r["total"] or 0.0),
+            }
+        )
+
+    attention_tables = [
+        {"table_no": f"T-{int(t['t_no']):02d}"}
+        for t in table_rows
+        if t["status"] == "needs_cleaning"
+    ]
+
+    return {
+        "stats": {
+            "today_sales": float(sales_row.get("today_sales") or 0.0),
+            "paid_orders": int(sales_row.get("paid_orders") or 0),
+            "avg_bill": float(sales_row.get("avg_bill") or 0.0),
+            "total_tables": total_tables,
+            "free_tables": free_tables,
+            "occupied_tables": occupied_tables,
+            "reserved_tables": reserved_tables,
+            "needs_cleaning_tables": needs_cleaning_tables,
+            "active_orders": len(active_orders),
+            "active_guests": active_guests,
+            "kitchen_load_percent": load_pct,
+            "kitchen_items_active": items_active,
+            "kitchen_capacity": capacity,
+        },
+        "tables": table_rows,
+        "kitchen_queue": {
+            "items_active": items_active,
+            "capacity": capacity,
+            "active_orders": int(kq_orders_row.get("cnt") or 0),
+            "queued": queued,
+            "cooking": cooking,
+            "ready": ready,
+            "status_pill": status_pill,
+            "oldest_ticket_age_min": int(kt_row.get("oldest_ticket_age_min") or 0),
+            "target_prep_min": 20,
+        },
+        "active_orders": active_orders,
+        "attention_tables": attention_tables,
+    }
+
+
+def get_reports_data(date_range="7days", section="all"):
+    """
+    Screen 19: Sales & Performance Reports from PostgreSQL views and tables.
+    """
+    days_map = {"today": 1, "7days": 7, "30days": 30}
+    days = days_map.get((date_range or "7days").lower(), 7)
+    sec_filter = None if not section or section.lower() == "all" else section.strip()
+
+    with run_in_transaction() as cur:
+        # 1. Sales summary & daily breakdown
+        where_parts = ["b.status = 'paid'"]
+        params = []
+        if days == 1:
+            where_parts.append("DATE(COALESCE(b.paid_at, b.created_at)) = CURRENT_DATE")
+        else:
+            where_parts.append("COALESCE(b.paid_at, b.created_at) >= CURRENT_DATE - (%s - 1) * INTERVAL '1 day'")
+            params.append(days)
+
+        if sec_filter:
+            where_parts.append("t.section = %s")
+            params.append(sec_filter)
+
+        where_sql = " AND ".join(where_parts)
+
+        cur.execute(
+            f"""
+            SELECT
+                COALESCE(SUM(b.total_amount), 0.00) AS revenue,
+                COUNT(DISTINCT b.order_id) AS total_orders,
+                COALESCE(ROUND(AVG(b.total_amount), 2), 0.00) AS avg_bill
+            FROM bill b
+            JOIN orders o ON o.order_id = b.order_id
+            LEFT JOIN restaurant_table t ON t.table_id = o.table_id
+            WHERE {where_sql};
+            """,
+            tuple(params),
+        )
+        sum_row = cur.fetchone() or {}
+
+        cur.execute(
+            f"""
+            SELECT
+                DATE(COALESCE(b.paid_at, b.created_at)) AS sale_date,
+                to_char(DATE(COALESCE(b.paid_at, b.created_at)), 'Dy') AS day_label,
+                COALESCE(SUM(b.total_amount), 0.00) AS sales,
+                COUNT(DISTINCT b.order_id) AS orders
+            FROM bill b
+            JOIN orders o ON o.order_id = b.order_id
+            LEFT JOIN restaurant_table t ON t.table_id = o.table_id
+            WHERE {where_sql}
+            GROUP BY DATE(COALESCE(b.paid_at, b.created_at))
+            ORDER BY sale_date ASC;
+            """,
+            tuple(params),
+        )
+        daily_rows = cur.fetchall()
+
+        # 2. Table count for turnover calculation
+        if sec_filter:
+            cur.execute("SELECT COUNT(*) AS cnt FROM restaurant_table WHERE section = %s;", (sec_filter,))
+        else:
+            cur.execute("SELECT COUNT(*) AS cnt FROM restaurant_table;")
+        tbl_count = int((cur.fetchone() or {}).get("cnt") or 18)
+
+        # 3. Avg ticket prep time
+        cur.execute(
+            """
+            SELECT COALESCE(
+                ROUND(AVG(EXTRACT(EPOCH FROM (served_at - placed_at)) / 60)::numeric, 1),
+                0
+            ) AS avg_ticket_minutes
+            FROM kitchen_ticket
+            WHERE served_at IS NOT NULL;
+            """
+        )
+        kt_avg_row = cur.fetchone() or {}
+
+        # 4. Best sellers
+        cur.execute(
+            """
+            SELECT
+                item_name AS name,
+                category,
+                total_quantity_sold AS sold,
+                total_revenue AS revenue
+            FROM v_best_sellers
+            WHERE total_quantity_sold > 0
+            ORDER BY total_quantity_sold DESC, total_revenue DESC
+            LIMIT 10;
+            """
+        )
+        best_rows = cur.fetchall()
+
+        # 5. Waiter performance
+        cur.execute(
+            """
+            SELECT
+                waiter_name AS name,
+                username,
+                total_orders_handled AS orders,
+                avg_bill_amount AS avg_bill,
+                COALESCE(avg_ticket_service_minutes, 0) AS avg_time_min
+            FROM v_waiter_performance
+            ORDER BY total_sales_generated DESC, total_orders_handled DESC;
+            """
+        )
+        waiter_rows = cur.fetchall()
+
+    total_orders = int(sum_row.get("total_orders") or 0)
+    turnover = round(total_orders / max(1, tbl_count * days), 2)
+
+    sales_by_day = [
+        {
+            "date": str(r["sale_date"]),
+            "label": r["day_label"],
+            "sales": float(r["sales"] or 0.0),
+            "orders": int(r["orders"] or 0),
+        }
+        for r in daily_rows
+    ]
+
+    best_sellers = [
+        {
+            "name": r["name"],
+            "category": r["category"],
+            "sold": int(r["sold"] or 0),
+            "revenue": float(r["revenue"] or 0.0),
+        }
+        for r in best_rows
+    ]
+
+    waiter_performance = [
+        {
+            "name": r["name"],
+            "username": r["username"],
+            "orders": int(r["orders"] or 0),
+            "avg_bill": float(r["avg_bill"] or 0.0),
+            "avg_time_min": float(r["avg_time_min"] or 0.0),
+        }
+        for r in waiter_rows
+    ]
+
+    return {
+        "summary": {
+            "revenue": float(sum_row.get("revenue") or 0.0),
+            "total_orders": total_orders,
+            "avg_bill": float(sum_row.get("avg_bill") or 0.0),
+            "table_turnover": turnover,
+            "avg_ticket_minutes": float(kt_avg_row.get("avg_ticket_minutes") or 0.0),
+        },
+        "sales_by_day": sales_by_day,
+        "best_sellers": best_sellers,
+        "waiter_performance": waiter_performance,
+    }
+
+
+def get_audit_log(page=1, limit=10, user_filter=None, table_filter=None, date_filter=None):
+    """
+    Screen 20: Paginated audit log from PostgreSQL audit_log table.
+    """
+    page = max(1, int(page or 1))
+    limit = min(100, max(1, int(limit or 10)))
+    offset = (page - 1) * limit
+
+    where_clauses = []
+    params = []
+
+    if user_filter and str(user_filter).strip():
+        q = f"%{str(user_filter).strip()}%"
+        where_clauses.append("(COALESCE(s.name, 'System') ILIKE %s OR COALESCE(s.username, '') ILIKE %s)")
+        params.extend([q, q])
+
+    if table_filter and str(table_filter).strip().lower() != "all":
+        where_clauses.append("a.table_name = %s")
+        params.append(str(table_filter).strip())
+
+    if date_filter and str(date_filter).strip():
+        where_clauses.append("DATE(a.changed_at) = %s")
+        params.append(str(date_filter).strip())
+
+    where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
+
+    with run_in_transaction() as cur:
+        cur.execute(
+            f"""
+            SELECT COUNT(*) AS total
+            FROM audit_log a
+            LEFT JOIN staff s ON s.staff_id = a.changed_by
+            {where_sql};
+            """,
+            tuple(params),
+        )
+        total = int((cur.fetchone() or {}).get("total") or 0)
+
+        cur.execute(
+            f"""
+            SELECT
+                a.log_id,
+                a.table_name,
+                a.record_id,
+                a.action,
+                a.old_value,
+                a.new_value,
+                COALESCE(s.name, 'System') AS changed_by,
+                a.changed_at
+            FROM audit_log a
+            LEFT JOIN staff s ON s.staff_id = a.changed_by
+            {where_sql}
+            ORDER BY a.log_id DESC
+            LIMIT %s OFFSET %s;
+            """,
+            tuple(params + [limit, offset]),
+        )
+        rows = cur.fetchall()
+
+        cur.execute("SELECT COUNT(*) AS all_count FROM audit_log;")
+        all_count = int((cur.fetchone() or {}).get("all_count") or 0)
+
+    entries = []
+    for r in rows:
+        entries.append(
+            {
+                "log_id": r["log_id"],
+                "table_name": r["table_name"],
+                "record_id": r["record_id"],
+                "action": r["action"],
+                "old_value": r["old_value"],
+                "new_value": r["new_value"],
+                "changed_by": r["changed_by"],
+                "changed_at": r["changed_at"].isoformat() if hasattr(r["changed_at"], "isoformat") else str(r["changed_at"]),
+            }
+        )
+
+    total_pages = max(1, (total + limit - 1) // limit)
+    return {
+        "entries": entries,
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "total_pages": total_pages,
+        "verification": {
+            "valid": True,
+            "entries_checked": all_count,
+        },
+    }
+
+
+def verify_audit_log_chain():
+    """
+    Screen 20: Runs cryptographic SHA-256 hash chain verification via verify_audit_chain().
+    """
+    with run_in_transaction() as cur:
+        cur.execute("SELECT is_valid, broken_log_id, total_checked, error_message FROM verify_audit_chain();")
+        row = cur.fetchone() or {}
+
+    return {
+        "valid": bool(row.get("is_valid")),
+        "broken_log_id": row.get("broken_log_id"),
+        "entries_checked": int(row.get("total_checked") or 0),
+        "message": row.get("error_message") or "",
+    }

@@ -325,7 +325,7 @@ export function OpenNewOrder() {
                     )}
 
                     <div style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--color-text-main)" }}>
-                      {table.t_no}
+                      {table.table_label || (typeof table.t_no === "number" ? `T-${String(table.t_no).padStart(2, "0")}` : table.t_no)}
                     </div>
 
                     <div style={{ fontSize: "0.775rem", color: "var(--color-text-muted)" }}>
@@ -369,7 +369,7 @@ export function OpenNewOrder() {
                   Selected Table
                 </span>
                 <div style={{ fontSize: "1.05rem", fontWeight: 700, color: "var(--color-primary)" }}>
-                  {selectedTable.t_no} • {selectedTable.section}
+                  {selectedTable.table_label || (typeof selectedTable.t_no === "number" ? `T-${String(selectedTable.t_no).padStart(2, "0")}` : selectedTable.t_no)} • {selectedTable.section}
                 </div>
               </div>
               <StatusPill variant="green">{selectedTable.capacity} Seats Available</StatusPill>

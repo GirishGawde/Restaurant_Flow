@@ -23,7 +23,10 @@ import StatusPill from "../../components/StatusPill";
 import Modal from "../../components/Modal";
 import { formatMoney, formatTime, formatDateTime } from "../../utils/format";
 import { waiterStore } from "../../mocks/waiterMockStore";
-import { fetchMyOrders } from "../../api/waiter";
+import { fetchMyOrders, fetchOrder } from "../../api/waiter";
+
+const isClosedOrder = (o) => o?.status === "closed" || o?.status === "completed";
+const isPastOrder = (o) => isClosedOrder(o) || o?.status === "cancelled";
 
 export function MyOrders() {
   const navigate = useNavigate();
@@ -44,9 +47,14 @@ export function MyOrders() {
   // Load orders and subscribe to live store
   useEffect(() => {
     const load = async () => {
-      const data = await fetchMyOrders();
-      setOrders(data);
-      setLoading(false);
+      try {
+        const data = await fetchMyOrders();
+        setOrders(Array.isArray(data) ? data : []);
+      } catch (err) {
+        toast.error(err.message || "Failed to load orders.");
+      } finally {
+        setLoading(false);
+      }
     };
     load();
 
@@ -62,9 +70,11 @@ export function MyOrders() {
   // Summary Metrics
   const metrics = useMemo(() => {
     const total = orders.length;
-    const openCount = orders.filter((o) => o.status !== "completed").length;
-    const completedCount = orders.filter((o) => o.status === "completed").length;
-    const totalSales = orders.reduce((sum, o) => sum + (o.final_total || 0), 0);
+    const completedCount = orders.filter(isClosedOrder).length;
+    const openCount = orders.filter((o) => !isPastOrder(o)).length;
+    const totalSales = orders
+      .filter((o) => o.status !== "cancelled")
+      .reduce((sum, o) => sum + Number(o.final_total ?? o.subtotal ?? 0), 0);
 
     return { total, openCount, completedCount, totalSales };
   }, [orders]);
@@ -73,22 +83,24 @@ export function MyOrders() {
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
       // Tab filter
-      if (activeTab === "open" && o.status === "completed") return false;
-      if (activeTab === "past" && o.status !== "completed") return false;
+      if (activeTab === "open" && isPastOrder(o)) return false;
+      if (activeTab === "past" && !isPastOrder(o)) return false;
 
       // Waiter filter
-      if (filterMyOrdersOnly && o.waiter && o.waiter.toLowerCase() !== loggedInWaiterName.toLowerCase()) {
+      const waiterName = o.waiter || o.waiter_name || "";
+      if (filterMyOrdersOnly && waiterName.toLowerCase() !== loggedInWaiterName.toLowerCase()) {
         return false;
       }
 
       // Search query
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
-        const matchId = o.order_id.toLowerCase().includes(q);
-        const matchTable = o.table_no.toLowerCase().includes(q);
-        const matchWaiter = o.waiter && o.waiter.toLowerCase().includes(q);
-        const matchNotes = o.notes && o.notes.toLowerCase().includes(q);
-        const matchItem = o.items && o.items.some((i) => i.name.toLowerCase().includes(q));
+        const matchId = String(o.order_code || o.order_id || "").toLowerCase().includes(q)
+          || String(o.order_id || "").toLowerCase().includes(q);
+        const matchTable = String(o.table_no || "").toLowerCase().includes(q);
+        const matchWaiter = waiterName.toLowerCase().includes(q);
+        const matchNotes = String(o.notes || "").toLowerCase().includes(q);
+        const matchItem = Array.isArray(o.items) && o.items.some((i) => String(i.name || "").toLowerCase().includes(q));
 
         if (!matchId && !matchTable && !matchWaiter && !matchNotes && !matchItem) {
           return false;
@@ -98,6 +110,19 @@ export function MyOrders() {
       return true;
     });
   }, [orders, activeTab, filterMyOrdersOnly, searchQuery, loggedInWaiterName]);
+
+  const handleOpenReceipt = async (ord) => {
+    if (Array.isArray(ord.items)) {
+      setSelectedReceiptOrder(ord);
+      return;
+    }
+    try {
+      const fullOrder = await fetchOrder(ord.order_id);
+      setSelectedReceiptOrder({ ...ord, ...fullOrder });
+    } catch {
+      setSelectedReceiptOrder({ ...ord, items: [] });
+    }
+  };
 
   const handleClearFilters = () => {
     setActiveTab("all");
@@ -465,8 +490,12 @@ export function MyOrders() {
               </thead>
               <tbody>
                 {filteredOrders.map((ord, idx) => {
-                  const isCompleted = ord.status === "completed";
-                  const totalItemsCount = ord.items.reduce((s, i) => s + i.quantity, 0);
+                  const isCompleted = isClosedOrder(ord);
+                  const itemsList = Array.isArray(ord.items) ? ord.items : [];
+                  const totalItemsCount = ord.total_items ?? itemsList.reduce((s, i) => s + (i.quantity || 0), 0);
+                  const waiterDisplay = ord.waiter || ord.waiter_name || "Staff";
+                  const guestDisplay = ord.guest_count ?? ord.guests ?? 1;
+                  const finalTotalValue = ord.final_total ?? ord.subtotal ?? 0;
 
                   return (
                     <tr
@@ -479,9 +508,9 @@ export function MyOrders() {
                     >
                       {/* Order ID & Version */}
                       <td style={{ padding: "12px 16px", fontWeight: 700, color: "var(--color-primary)" }}>
-                        <div>{ord.order_id}</div>
+                        <div>{ord.order_code || `ORD-${String(ord.order_id).padStart(3, "0")}`}</div>
                         <span style={{ fontSize: "0.7rem", color: "var(--color-text-muted)", fontWeight: 500 }}>
-                          v{ord.version}
+                          v{ord.version || 1}
                         </span>
                       </td>
 
@@ -495,19 +524,19 @@ export function MyOrders() {
 
                       {/* Guests */}
                       <td style={{ padding: "12px 16px" }}>
-                        {ord.guest_count} guests
+                        {guestDisplay} guests
                       </td>
 
                       {/* Waiter */}
                       <td style={{ padding: "12px 16px", fontWeight: 500 }}>
-                        {ord.waiter}
+                        {waiterDisplay}
                       </td>
 
                       {/* Items */}
                       <td style={{ padding: "12px 16px" }}>
                         <span
-                          title={ord.items.map((i) => `${i.name} (x${i.quantity})`).join(", ")}
-                          style={{ cursor: "help" }}
+                          title={itemsList.length > 0 ? itemsList.map((i) => `${i.name} (x${i.quantity})`).join(", ") : `${totalItemsCount} items`}
+                          style={{ cursor: itemsList.length > 0 ? "help" : "default" }}
                         >
                           {totalItemsCount} items
                         </span>
@@ -536,7 +565,7 @@ export function MyOrders() {
 
                       {/* Final Total */}
                       <td style={{ padding: "12px 16px", fontWeight: 700, color: "var(--color-text-main)" }}>
-                        {formatMoney(ord.final_total, "₹")}
+                        {formatMoney(finalTotalValue, "₹")}
                       </td>
 
                       {/* Status */}
@@ -549,7 +578,7 @@ export function MyOrders() {
                         {isCompleted ? (
                           <Button
                             variant="secondary"
-                            onClick={() => setSelectedReceiptOrder(ord)}
+                            onClick={() => handleOpenReceipt(ord)}
                             style={{ padding: "4px 10px", fontSize: "0.775rem" }}
                           >
                             View Receipt
@@ -578,7 +607,7 @@ export function MyOrders() {
         <Modal
           isOpen={Boolean(selectedReceiptOrder)}
           onClose={() => setSelectedReceiptOrder(null)}
-          title={`Settlement Receipt · ${selectedReceiptOrder.order_id}`}
+          title={`Settlement Receipt · ${selectedReceiptOrder.order_code || `ORD-${String(selectedReceiptOrder.order_id).padStart(3, "0")}`}`}
           maxWidth="460px"
           footer={
             <div style={{ display: "flex", justifyContent: "space-between", width: "100%", alignItems: "center" }}>
@@ -610,12 +639,12 @@ export function MyOrders() {
 
             {/* Items Breakdown */}
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              {selectedReceiptOrder.items.map((it, idx) => (
+              {(selectedReceiptOrder.items || []).map((it, idx) => (
                 <div key={idx} style={{ display: "flex", justifyContent: "space-between" }}>
                   <span>
                     {it.name} <span style={{ color: "var(--color-text-muted)" }}>x{it.quantity}</span>
                   </span>
-                  <span style={{ fontWeight: 600 }}>{formatMoney(it.total_price, "₹")}</span>
+                  <span style={{ fontWeight: 600 }}>{formatMoney(it.total_price ?? it.subtotal ?? (it.unit_price * it.quantity), "₹")}</span>
                 </div>
               ))}
             </div>
@@ -642,7 +671,7 @@ export function MyOrders() {
               )}
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "1.05rem", fontWeight: 700, marginTop: "4px" }}>
                 <span>Total Paid:</span>
-                <span style={{ color: "var(--color-primary)" }}>{formatMoney(selectedReceiptOrder.final_total, "₹")}</span>
+                <span style={{ color: "var(--color-primary)" }}>{formatMoney(selectedReceiptOrder.final_total ?? selectedReceiptOrder.subtotal, "₹")}</span>
               </div>
             </div>
 
@@ -656,7 +685,7 @@ export function MyOrders() {
                 color: "var(--color-text-muted)",
               }}
             >
-              Staff: <strong>{selectedReceiptOrder.waiter}</strong> • Settlement Ref: <strong>#REC-8842</strong>
+              Staff: <strong>{selectedReceiptOrder.waiter || selectedReceiptOrder.waiter_name || "Staff"}</strong> • Settlement Ref: <strong>#REC-{selectedReceiptOrder.order_id}</strong>
             </div>
           </div>
         </Modal>

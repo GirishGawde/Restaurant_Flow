@@ -20,14 +20,14 @@ import { handleMockRequest } from "../mocks/mockApi";
 
 const GLOBAL_USE_MOCKS = import.meta.env.VITE_USE_MOCKS === "true";
 
-// Fine-grained toggle per feature
+// Fine-grained toggle per feature (all wired to real PostgreSQL backend)
 export const ADMIN_MOCK_CONFIG = {
-  staff: false,       // Uses real backend when VITE_USE_MOCKS=false
-  menuItems: false,   // Uses real backend when VITE_USE_MOCKS=false
-  stations: false,    // Uses real backend when VITE_USE_MOCKS=false
-  dashboard: true,    // Kept on mocks until dashboard view SQL is deployed
-  reports: true,      // Kept on mocks until reports views SQL is deployed
-  auditLog: true,     // Kept on mocks until audit trigger & views are deployed
+  staff: false,
+  menuItems: false,
+  stations: false,
+  dashboard: false,
+  reports: false,
+  auditLog: false,
 };
 
 async function executeRequest(endpoint, options = {}, featureKey) {

@@ -89,7 +89,16 @@ export function TableMap() {
   const handleMarkClean = async (tableId) => {
     try {
       const updated = await markTableClean(tableId);
-      toast.success(`Table ${updated.t_no} marked as clean and ready for new guests!`);
+      setTables((prev) =>
+        prev.map((t) =>
+          t.table_id === tableId
+            ? { ...t, status: updated?.status || "free", order_id: null, current_guests: null, waiter_name: null }
+            : t
+        )
+      );
+      toast.success(`Table ${updated.t_no || tableId} marked as clean and ready for new guests!`);
+      const fresh = await fetchTables();
+      if (Array.isArray(fresh)) setTables(fresh);
     } catch (err) {
       toast.error(err.message || "Failed to mark table clean.");
     }
@@ -417,7 +426,11 @@ export function TableMap() {
               </button>
               <Button
                 variant="secondary"
-                onClick={() => toast.info("Table map refreshed.")}
+                onClick={async () => {
+                  const data = await fetchTables();
+                  if (Array.isArray(data)) setTables(data);
+                  toast.info("Table map refreshed.");
+                }}
                 style={{ padding: "6px 10px", fontSize: "0.8rem" }}
                 title="Refresh Table Map"
               >

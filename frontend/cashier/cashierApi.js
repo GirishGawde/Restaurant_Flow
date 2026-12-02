@@ -49,17 +49,14 @@ export async function fetchOpenBills() {
  * Fetch bill details by orderId or billId (Screen 13)
  * Route: GET /bills/<order_id>
  */
-export async function fetchBill(orderId = 1042) {
+export async function fetchBill(orderId) {
   if (!USE_MOCKS) {
-    try {
-      const data = await apiClient(`/bills/${orderId}`, { method: "GET" });
-      if (data && data.bill_id) {
-        currentBill = data;
-        return data;
-      }
-    } catch (err) {
-      console.warn(`fetchBill(${orderId}) real API failed, using mock fallback:`, err.message);
+    const data = await apiClient(`/bills/${orderId}`, { method: "GET" });
+    if (data && data.bill_id) {
+      currentBill = data;
+      return data;
     }
+    throw new Error(`Bill for order #${orderId} not found.`);
   }
 
   await new Promise((resolve) => setTimeout(resolve, 80));
@@ -163,23 +160,14 @@ export async function removePromotion(billId) {
  */
 export async function recordPayment(billId, paymentDetails) {
   if (!USE_MOCKS) {
-    try {
-      const res = await apiClient(`/bills/${billId}/payments`, {
-        method: "POST",
-        body: JSON.stringify(paymentDetails),
-      });
-      if (res && res.bill) {
-        currentBill = res.bill;
-        isClosedSimulated = true;
-      }
-      return res;
-    } catch (err) {
-      // Re-throw genuine business/concurrency errors so UI displays error banner
-      if (err.status === 409 || err.status === 422 || err.code === "ALREADY_PAID") {
-        throw err;
-      }
-      console.warn("recordPayment real API failed, using simulation:", err.message);
+    const res = await apiClient(`/bills/${billId}/payments`, {
+      method: "POST",
+      body: JSON.stringify(paymentDetails),
+    });
+    if (res && res.bill) {
+      currentBill = res.bill;
     }
+    return res;
   }
 
   await new Promise((resolve) => setTimeout(resolve, 120));
@@ -240,22 +228,14 @@ export async function recordPayment(billId, paymentDetails) {
  */
 export async function confirmSplitPayment(billId, payers) {
   if (!USE_MOCKS) {
-    try {
-      const res = await apiClient(`/bills/${billId}/split-payments`, {
-        method: "POST",
-        body: JSON.stringify({ payers }),
-      });
-      if (res && res.bill) {
-        currentBill = res.bill;
-        isClosedSimulated = true;
-      }
-      return res;
-    } catch (err) {
-      if (err.status === 409 || err.status === 422 || err.code === "SPLIT_MISMATCH" || err.code === "ALREADY_PAID") {
-        throw err;
-      }
-      console.warn("confirmSplitPayment real API failed, using simulation:", err.message);
+    const res = await apiClient(`/bills/${billId}/split-payments`, {
+      method: "POST",
+      body: JSON.stringify({ payers }),
+    });
+    if (res && res.bill) {
+      currentBill = res.bill;
     }
+    return res;
   }
 
   await new Promise((resolve) => setTimeout(resolve, 150));
@@ -289,10 +269,10 @@ export async function confirmSplitPayment(billId, payers) {
   if (Math.abs(assignedTotal - billTotal) > 0.009) {
     const difference = (billTotal - assignedTotal).toFixed(2);
     const error = new Error(
-      `Split mismatch: Assigned total $${assignedTotal.toFixed(
+      `Split mismatch: Assigned total ₹${assignedTotal.toFixed(
         2
-      )} does not match bill total $${billTotal.toFixed(2)} (${
-        difference > 0 ? `Short by $${difference}` : `Over by $${Math.abs(difference)}`
+      )} does not match bill total ₹${billTotal.toFixed(2)} (${
+        difference > 0 ? `Short by ₹${difference}` : `Over by ₹${Math.abs(difference)}`
       }).`
     );
     error.status = 409;

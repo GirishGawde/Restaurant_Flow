@@ -12,7 +12,7 @@
  * - Tax included (no tax line); Total = subtotal - discount
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import "./cashier.css";
 
 export function BillPayment({
@@ -23,15 +23,19 @@ export function BillPayment({
   onSimulate409,
 }) {
   const [selectedMethod, setSelectedMethod] = useState("card"); // 'cash' | 'card' | 'upi'
-  const [cashTendered, setCashTendered] = useState("60.00");
+  const subtotal = Number(bill.subtotal ?? 0);
+  const discount = Number(bill.promotion?.discount_amount ?? bill.discount ?? 0);
+  const total = Number((bill.total_amount ?? (subtotal - discount)).toFixed(2));
+
+  const [cashTendered, setCashTendered] = useState(() => total.toFixed(2));
   const [showHistory, setShowHistory] = useState(false);
   const [promoInput, setPromoInput] = useState("");
   const [promoError, setPromoError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const subtotal = bill.subtotal || 63.5;
-  const discount = bill.promotion?.discount_amount || 6.35;
-  const total = Number((subtotal - discount).toFixed(2));
+  useEffect(() => {
+    setCashTendered(total.toFixed(2));
+  }, [bill?.bill_id, total]);
 
   // Cash change due calculation
   const numericTendered = parseFloat(cashTendered) || 0;
@@ -131,10 +135,10 @@ export function BillPayment({
                     </td>
                     <td style={{ textAlign: "center" }}>{item.quantity}</td>
                     <td style={{ textAlign: "right" }}>
-                      ${item.unit_price.toFixed(2)}
+                      ₹{item.unit_price.toFixed(2)}
                     </td>
                     <td style={{ textAlign: "right", fontWeight: 700 }}>
-                      ${item.total_price.toFixed(2)}
+                      ₹{item.total_price.toFixed(2)}
                     </td>
                   </tr>
                 ))}
@@ -203,7 +207,7 @@ export function BillPayment({
               {/* Subtotal */}
               <div className="cashier-summary-row">
                 <span style={{ color: "var(--cashier-text-muted)" }}>Subtotal</span>
-                <span style={{ fontWeight: 600 }}>${subtotal.toFixed(2)}</span>
+                <span style={{ fontWeight: 600 }}>₹{subtotal.toFixed(2)}</span>
               </div>
 
               {/* Applied Promotion */}
@@ -216,7 +220,7 @@ export function BillPayment({
                     </span>
                   </div>
                   <span className="cashier-promo-discount">
-                    -${discount.toFixed(2)}
+                    -₹{discount.toFixed(2)}
                   </span>
                 </div>
               )}
@@ -224,7 +228,7 @@ export function BillPayment({
               {/* Total (Prices include tax. No tax line.) */}
               <div className="cashier-total-row">
                 <span className="cashier-total-label">Total</span>
-                <span className="cashier-total-amount">${total.toFixed(2)}</span>
+                <span className="cashier-total-amount">₹{total.toFixed(2)}</span>
               </div>
               <div
                 style={{
@@ -251,7 +255,7 @@ export function BillPayment({
                   tabIndex={0}
                 >
                   <div className="cashier-method-icon-box">
-                    <span style={{ fontSize: "0.85rem", fontWeight: 700 }}>$</span>
+                    <span style={{ fontSize: "0.85rem", fontWeight: 700 }}>₹</span>
                   </div>
                   <span>Cash</span>
                 </div>
@@ -302,7 +306,7 @@ export function BillPayment({
                     Cash Tendered
                   </label>
                   <div className="cashier-input-group">
-                    <span className="cashier-input-prefix">$</span>
+                    <span className="cashier-input-prefix">₹</span>
                     <input
                       type="number"
                       step="0.01"
@@ -321,7 +325,7 @@ export function BillPayment({
                         color: isTenderSufficient ? "var(--cashier-primary)" : "var(--cashier-danger)",
                       }}
                     >
-                      {isTenderSufficient ? `$${changeDue}` : "Insufficient cash"}
+                      {isTenderSufficient ? `₹${changeDue}` : "Insufficient cash"}
                     </span>
                   </div>
                 </div>
@@ -344,7 +348,7 @@ export function BillPayment({
                 disabled={loading || (selectedMethod === "cash" && !isTenderSufficient)}
                 onClick={handlePayment}
               >
-                {loading ? "Processing..." : `Pay $${total.toFixed(2)} & Close Order`}
+                {loading ? "Processing..." : `Pay ₹${total.toFixed(2)} & Close Order`}
               </button>
 
               {/* Demo button to simulate 409 double close conflict */}

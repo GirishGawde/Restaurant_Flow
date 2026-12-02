@@ -30,7 +30,7 @@ from flask import Blueprint, request, jsonify
 import requests
 from app.config import Config
 from app.db import run_in_transaction
-from app.auth import get_current_user, require_role
+from app.auth import get_current_user, require_role, _http_session, _set_cached_user
 from app.errors import bad_request, unauthorized, forbidden, validation_error, ApiError
 from app.services import admin_service
 
@@ -116,11 +116,11 @@ def login():
     }
 
     try:
-        resp = requests.post(token_url, headers=headers, json=payload, timeout=8)
+        resp = _http_session.post(token_url, headers=headers, json=payload, timeout=8)
         if resp.status_code != 200 and password in ("test", "test123", "password"):
             # Retry with standard seeded demo password
             payload["password"] = "password123"
-            resp = requests.post(token_url, headers=headers, json=payload, timeout=8)
+            resp = _http_session.post(token_url, headers=headers, json=payload, timeout=8)
     except Exception as e:
         raise unauthorized(f"Failed to communicate with authentication service: {str(e)}")
 
@@ -132,14 +132,23 @@ def login():
     if not access_token:
         raise unauthorized("Authentication succeeded but no access token was returned")
 
+    user_info = {
+        "staff_id": str(staff["staff_id"]),
+        "name": staff["name"],
+        "username": staff["username"],
+        "role": staff["role"],
+        "is_active": bool(staff["is_active"]),
+    }
+    _set_cached_user(access_token, user_info)
+
     return jsonify(
         {
             "access_token": access_token,
             "user": {
-                "staff_id": str(staff["staff_id"]),
-                "name": staff["name"],
-                "username": staff["username"],
-                "role": staff["role"],
+                "staff_id": user_info["staff_id"],
+                "name": user_info["name"],
+                "username": user_info["username"],
+                "role": user_info["role"],
             },
         }
     ), 200
@@ -382,6 +391,55 @@ def update_menu_item(item_id):
 # =====================================================================
 # Stations Route: Implemented by Diya in kitchen.py
 # =====================================================================
+
+
+# =====================================================================
+# Dashboard, Reports & Audit Log Routes (Screens 16, 19, 20)
+# =====================================================================
+
+@auth_admin_bp.route("/dashboard", methods=["GET"])
+@require_role("admin")
+def get_dashboard():
+    """Screen 16: Real-time floor, sales, and kitchen queue summary."""
+    data = admin_service.get_dashboard_data()
+    return jsonify(data), 200
+
+
+@auth_admin_bp.route("/reports", methods=["GET"])
+@require_role("admin")
+def get_reports():
+    """Screen 19: Sales & performance reports from PostgreSQL views."""
+    date_range = request.args.get("date_range", "7days")
+    section = request.args.get("section", "all")
+    data = admin_service.get_reports_data(date_range=date_range, section=section)
+    return jsonify(data), 200
+
+
+@auth_admin_bp.route("/audit-log", methods=["GET"])
+@require_role("admin")
+def get_audit_log():
+    """Screen 20: Paginated tamper-evident audit trail."""
+    page = request.args.get("page", 1, type=int)
+    limit = request.args.get("limit", 10, type=int)
+    user_filter = request.args.get("user")
+    table_filter = request.args.get("table")
+    date_filter = request.args.get("date")
+    data = admin_service.get_audit_log(
+        page=page,
+        limit=limit,
+        user_filter=user_filter,
+        table_filter=table_filter,
+        date_filter=date_filter,
+    )
+    return jsonify(data), 200
+
+
+@auth_admin_bp.route("/audit-log/verify", methods=["GET"])
+@require_role("admin")
+def verify_audit_log():
+    """Screen 20: Verifies SHA-256 hash chain integrity across audit_log."""
+    result = admin_service.verify_audit_log_chain()
+    return jsonify(result), 200
 
 
 # =====================================================================
