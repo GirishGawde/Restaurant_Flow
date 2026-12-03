@@ -9,6 +9,7 @@ Application factory:
 - Registers all team blueprints (auth_admin, waiter, kitchen, cashier)
 """
 
+import os
 from flask import Flask
 from flask_cors import CORS
 from app.config import Config
@@ -24,10 +25,20 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
-    # Enable Cross-Origin Resource Sharing (CORS) for Vite React frontend
+    # Enable Cross-Origin Resource Sharing (CORS) for Vite dev & deployed Vercel frontend
+    extra_origins = [
+        o.strip().rstrip("/")
+        for o in os.getenv("ALLOWED_ORIGINS", "").split(",")
+        if o.strip()
+    ]
+    allowed_origins = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        *extra_origins,
+    ]
     CORS(
         app,
-        resources={r"/*": {"origins": ["http://localhost:5173", "http://127.0.0.1:5173"]}},
+        resources={r"/*": {"origins": allowed_origins}},
         supports_credentials=True,
     )
 
