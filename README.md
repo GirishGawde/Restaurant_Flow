@@ -4,6 +4,10 @@ A database-centric restaurant system covering the full order lifecycle: table, o
 
 **Stack:** React (frontend) · Flask (backend API) · Supabase / PostgreSQL (database)
 
+## Live Website
+
+- **Live App:** https://restaurant-flow-six.vercel.app
+
 ## Team
 
 | Member | Module |
@@ -27,6 +31,7 @@ A database-centric restaurant system covering the full order lifecycle: table, o
 | [docs/setup.md](docs/setup.md) | How to run everything locally |
 | [docs/github-workflow.md](docs/github-workflow.md) | Branches, commits, pull requests |
 | [docs/decisions.md](docs/decisions.md) | Design decisions and open questions |
+| [Report/Final_Project_Report.md](Report/Final_Project_Report.md) | Final project report with architecture, Figma wireframe, and screenshots |
 
 Figma: https://www.figma.com/design/M6szg4Q7X3OFDoLlizg78N/DBMS-project
 
