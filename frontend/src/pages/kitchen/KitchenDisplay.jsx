@@ -450,7 +450,7 @@ export function KitchenDisplay() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: `repeat(${visibleColumns.length}, minmax(260px, 1fr))`,
+          gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
           gap: "var(--spacing-md)",
           alignItems: "flex-start",
         }}

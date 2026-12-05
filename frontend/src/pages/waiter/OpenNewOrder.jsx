@@ -211,7 +211,7 @@ export function OpenNewOrder() {
       </div>
 
       {/* Main 2-Column Content */}
-      <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: "var(--spacing-xl)", alignItems: "start" }}>
+      <div className="resp-split-even">
         
         {/* Left Column: Select Table */}
         <Card padding="var(--spacing-lg)">

@@ -276,7 +276,7 @@ export function KitchenConcurrencyDemo() {
         </div>
 
         {/* Dual Console Window */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
+        <div className="resp-grid-2" style={{ gap: "16px" }}>
           {/* Chef 1 Box */}
           <div
             style={{

@@ -248,7 +248,7 @@ export function StaffManagement() {
       </div>
 
       {/* Main Grid: Left Table (1.6fr), Right Form Panel (1fr) */}
-      <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: "var(--spacing-lg)" }}>
+      <div className="resp-split-admin">
         {/* Left: Staff Table */}
         <Card>
           <div style={{ overflowX: "auto" }}>

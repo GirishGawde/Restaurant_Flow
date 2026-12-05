@@ -191,7 +191,7 @@ export function Login() {
           <label style={{ fontSize: "0.85rem", fontWeight: "500", display: "block", marginBottom: "var(--spacing-xs)" }}>
             Select Role:
           </label>
-          <div style={roleGridStyle}>
+          <div className="resp-grid-2" style={{ marginBottom: "var(--spacing-md)" }}>
             {roleOptions.map((opt) => (
               <div
                 key={opt.role}

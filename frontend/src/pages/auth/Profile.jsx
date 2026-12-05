@@ -86,7 +86,7 @@ export function Profile() {
         </p>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1.2fr", gap: "var(--spacing-lg)" }}>
+      <div className="resp-split-equal">
         {/* Profile Card */}
         <Card title="Staff Identity">
           <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-md)" }}>

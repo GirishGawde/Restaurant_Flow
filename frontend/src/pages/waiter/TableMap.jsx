@@ -271,7 +271,7 @@ export function TableMap() {
       </div>
 
       {/* 2. Main Floor Section: Left Nav + Floor Grid + Right Context Panel */}
-      <div style={{ display: "grid", gridTemplateColumns: "180px 1fr 310px", gap: "var(--spacing-lg)", alignItems: "start" }}>
+      <div className="resp-tablemap-layout">
         
         {/* Left Column: Section Selector & Status Legend */}
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-md)" }}>

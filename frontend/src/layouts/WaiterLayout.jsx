@@ -21,6 +21,7 @@ export function WaiterLayout() {
   const navigate = useNavigate();
   const toast = useToast();
   const [currentDate, setCurrentDate] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     const updateTime = () => {
@@ -164,22 +165,15 @@ export function WaiterLayout() {
   const waiterDisplayName = user?.name || user?.username || "A. Smith";
 
   return (
-    <div style={{ display: "flex", minHeight: "100vh", backgroundColor: "var(--color-bg-page)" }}>
-      {/* Fixed Left Sidebar */}
-      <aside
-        style={{
-          width: "240px",
-          backgroundColor: "#FFFFFF",
-          borderRight: "1px solid var(--color-border)",
-          display: "flex",
-          flexDirection: "column",
-          position: "sticky",
-          top: 0,
-          height: "100vh",
-          flexShrink: 0,
-          zIndex: 90,
-        }}
-      >
+    <div className="waiter-shell">
+      {/* Mobile Backdrop */}
+      <div
+        className={`waiter-sidebar-backdrop ${sidebarOpen ? "open" : ""}`}
+        onClick={() => setSidebarOpen(false)}
+      />
+
+      {/* Left Sidebar (sticky on desktop, slide-in drawer on mobile) */}
+      <aside className={`waiter-sidebar ${sidebarOpen ? "open" : ""}`}>
         {/* Brand header */}
         <div
           style={{
@@ -244,6 +238,7 @@ export function WaiterLayout() {
               <NavLink
                 key={item.label}
                 to={item.path}
+                onClick={() => setSidebarOpen(false)}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -359,46 +354,45 @@ export function WaiterLayout() {
       {/* Main Content Area */}
       <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
         {/* Top Header */}
-        <header
-          style={{
-            height: "64px",
-            backgroundColor: "#FFFFFF",
-            borderBottom: "1px solid var(--color-border)",
-            padding: "0 var(--spacing-xl)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            position: "sticky",
-            top: 0,
-            zIndex: 80,
-          }}
-        >
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <h1 style={{ fontSize: "1.1rem", fontWeight: 700, color: "var(--color-text-main)", margin: 0 }}>
-                {headerInfo.title}
-              </h1>
-              <span
-                style={{
-                  fontSize: "0.725rem",
-                  fontWeight: 600,
-                  backgroundColor: "var(--color-primary-subtle)",
-                  color: "var(--color-primary)",
-                  padding: "2px 8px",
-                  borderRadius: "var(--radius-pill)",
-                }}
-              >
-                {headerInfo.tag}
-              </span>
+        <header className="waiter-header">
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+            <button
+              type="button"
+              className="waiter-mobile-menu-btn"
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              aria-label="Open waiter menu"
+            >
+              ☰
+            </button>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <h1 style={{ fontSize: "1.05rem", fontWeight: 700, color: "var(--color-text-main)", margin: 0 }}>
+                  {headerInfo.title}
+                </h1>
+                <span
+                  className="resp-hide-sm"
+                  style={{
+                    fontSize: "0.725rem",
+                    fontWeight: 600,
+                    backgroundColor: "var(--color-primary-subtle)",
+                    color: "var(--color-primary)",
+                    padding: "2px 8px",
+                    borderRadius: "var(--radius-pill)",
+                  }}
+                >
+                  {headerInfo.tag}
+                </span>
+              </div>
+              <p className="resp-hide-sm" style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: 0 }}>
+                {headerInfo.subtitle}
+              </p>
             </div>
-            <p style={{ fontSize: "0.8rem", color: "var(--color-text-muted)", margin: 0 }}>
-              {headerInfo.subtitle}
-            </p>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "12px", flexShrink: 0 }}>
             {/* Live Clock / Date */}
             <div
+              className="resp-hide-sm"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -427,7 +421,7 @@ export function WaiterLayout() {
         </header>
 
         {/* Page Content Body */}
-        <main style={{ flex: 1, padding: "var(--spacing-xl)", overflowY: "auto" }}>
+        <main className="waiter-main">
           <Outlet />
         </main>
       </div>

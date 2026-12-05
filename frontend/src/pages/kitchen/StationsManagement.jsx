@@ -347,7 +347,7 @@ export function StationsManagement() {
             />
           </FormField>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+          <div className="resp-grid-2" style={{ gap: "12px" }}>
             <FormField label="Display Order" required>
               <input
                 type="number"

@@ -240,7 +240,7 @@ export function MenuManagement() {
       </div>
 
       {/* Main Grid: Left Table (1.6fr), Right Form Panel (1fr) */}
-      <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr", gap: "var(--spacing-lg)" }}>
+      <div className="resp-split-admin">
         {/* Left: Menu Items Table */}
         <Card>
           <div style={{ overflowX: "auto" }}>
@@ -364,7 +364,7 @@ export function MenuManagement() {
               />
             </FormField>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--spacing-sm)" }}>
+            <div className="resp-grid-2">
               <FormField label="Category" id="itemCat" required>
                 <select
                   id="itemCat"
@@ -396,7 +396,7 @@ export function MenuManagement() {
               </FormField>
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "var(--spacing-sm)" }}>
+            <div className="resp-grid-2">
               <FormField label="Price (₹)" id="itemPrice" required>
                 <input
                   id="itemPrice"

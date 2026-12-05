@@ -30,7 +30,7 @@ export function RoleLayout({ pageTitle }) {
   return (
     <div style={layoutStyle}>
       <TopBar pageTitle={pageTitle} />
-      <main style={contentStyle}>
+      <main className="role-layout-main">
         <Outlet />
       </main>
     </div>

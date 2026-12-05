@@ -344,7 +344,7 @@ export function OrderPanel() {
       )}
 
       {/* 2. Main Two-Column Layout */}
-      <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr", gap: "var(--spacing-xl)", alignItems: "start" }}>
+      <div className="resp-split-order">
         
         {/* Left Column: Order Items (Draft vs Sent) */}
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-md)" }}>

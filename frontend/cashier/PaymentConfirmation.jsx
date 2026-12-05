@@ -213,7 +213,7 @@ export function PaymentConfirmation({
           {isAlreadyClosed ? (
             /* Screen 15.1 Buttons */
             <div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div className="resp-grid-2" style={{ gap: "12px" }}>
                 <button
                   type="button"
                   className="cashier-btn cashier-btn-secondary"
@@ -236,7 +236,7 @@ export function PaymentConfirmation({
           ) : (
             /* Screen 15 Buttons */
             <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+              <div className="resp-grid-2" style={{ gap: "12px" }}>
                 <button
                   type="button"
                   className="cashier-btn cashier-btn-secondary"

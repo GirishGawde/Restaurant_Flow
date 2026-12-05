@@ -961,6 +961,43 @@
   }
 }
 
+@media (max-width: 768px) {
+  .cashier-system-bar {
+    height: auto;
+    padding: 10px 16px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .cashier-system-center {
+    display: none;
+  }
+
+  .cashier-header {
+    padding: 16px;
+  }
+
+  .cashier-main-content {
+    padding: 0 12px 24px 12px;
+  }
+
+  .cashier-split-controls-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .cashier-methods-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .cashier-methods-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Print Stylesheet for Physical Thermal Receipt */
 @media print {
   body {

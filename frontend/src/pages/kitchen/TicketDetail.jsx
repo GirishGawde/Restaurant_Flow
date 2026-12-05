@@ -237,14 +237,7 @@ export function TicketDetail() {
       </div>
 
       {/* Two Column Content Layout */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1.8fr 1.2fr",
-          gap: "var(--spacing-xl)",
-          alignItems: "flex-start",
-        }}
-      >
+      <div className="resp-split-ticket">
         {/* Left Column: Items Checklist, Order Notes, Guest Notes */}
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-lg)" }}>
           {/* Items Table Card */}

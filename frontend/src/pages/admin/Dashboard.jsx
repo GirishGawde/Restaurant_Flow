@@ -259,14 +259,7 @@ export function Dashboard() {
       </div>
 
       {/* Main Floor & Kitchen Section */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1.4fr 1fr",
-          gap: "var(--spacing-lg)",
-          marginBottom: "var(--spacing-lg)",
-        }}
-      >
+      <div className="resp-split-dashboard" style={{ marginBottom: "var(--spacing-lg)" }}>
         {/* Live Table Status */}
         <Card
           title="Live table status"
@@ -278,14 +271,7 @@ export function Dashboard() {
           }
         >
           {/* 18 Table Tiles Grid */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(6, 1fr)",
-              gap: "8px",
-              marginBottom: "var(--spacing-md)",
-            }}
-          >
+          <div className="resp-table-tiles-6" style={{ marginBottom: "var(--spacing-md)" }}>
             {tables.map((t) => (
               <div
                 key={t.t_no}

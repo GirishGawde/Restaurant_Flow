@@ -308,7 +308,7 @@ export function Reports() {
       </Card>
 
       {/* Two Column Breakdown Tables */}
-      <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr", gap: "var(--spacing-lg)" }}>
+      <div className="resp-split-even">
         {/* Best Sellers Table */}
         <Card title="Best sellers" subtitle="Highest grossing dishes and beverages">
           <div style={{ overflowX: "auto" }}>

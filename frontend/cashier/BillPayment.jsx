@@ -111,39 +111,41 @@ export function BillPayment({
             </div>
 
             {/* Itemised Table */}
-            <table className="cashier-table">
-              <thead>
-                <tr>
-                  <th>ITEM</th>
-                  <th style={{ textAlign: "center" }}>QTY</th>
-                  <th style={{ textAlign: "right" }}>PRICE</th>
-                  <th style={{ textAlign: "right" }}>TOTAL</th>
-                </tr>
-              </thead>
-              <tbody>
-                {bill.items?.map((item) => (
-                  <tr key={item.order_item_id}>
-                    <td>
-                      <div className="cashier-item-name">
-                        <span>{item.name}</span>
-                        {item.served_at && (
-                          <span className="cashier-served-pill">
-                            Served {item.served_at}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td style={{ textAlign: "center" }}>{item.quantity}</td>
-                    <td style={{ textAlign: "right" }}>
-                      ₹{item.unit_price.toFixed(2)}
-                    </td>
-                    <td style={{ textAlign: "right", fontWeight: 700 }}>
-                      ₹{item.total_price.toFixed(2)}
-                    </td>
+            <div style={{ overflowX: "auto" }}>
+              <table className="cashier-table">
+                <thead>
+                  <tr>
+                    <th>ITEM</th>
+                    <th style={{ textAlign: "center" }}>QTY</th>
+                    <th style={{ textAlign: "right" }}>PRICE</th>
+                    <th style={{ textAlign: "right" }}>TOTAL</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {bill.items?.map((item) => (
+                    <tr key={item.order_item_id}>
+                      <td>
+                        <div className="cashier-item-name">
+                          <span>{item.name}</span>
+                          {item.served_at && (
+                            <span className="cashier-served-pill">
+                              Served {item.served_at}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td style={{ textAlign: "center" }}>{item.quantity}</td>
+                      <td style={{ textAlign: "right" }}>
+                        ₹{item.unit_price.toFixed(2)}
+                      </td>
+                      <td style={{ textAlign: "right", fontWeight: 700 }}>
+                        ₹{item.total_price.toFixed(2)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
             {/* Total Item Count */}
             <div className="cashier-table-count">

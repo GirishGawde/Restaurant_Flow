@@ -310,7 +310,7 @@ export function MenuBrowser() {
       </div>
 
       {/* 2. Main Two-Column Area: Menu Catalog + Order Summary Panel */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: "var(--spacing-lg)", alignItems: "start" }}>
+      <div className="resp-split-menu">
         
         {/* Left Column: Search, Category Filters, Menu Grid */}
         <div style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-md)" }}>
@@ -606,7 +606,7 @@ export function MenuBrowser() {
         </div>
 
         {/* Right Column: Order Summary Panel */}
-        <div style={{ position: "sticky", top: "80px", display: "flex", flexDirection: "column", gap: "var(--spacing-md)" }}>
+        <div className="resp-sticky-desktop" style={{ display: "flex", flexDirection: "column", gap: "var(--spacing-md)" }}>
           <Card padding="var(--spacing-lg)">
             {/* Panel Title */}
             <div
