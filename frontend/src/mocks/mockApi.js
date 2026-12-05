@@ -14,6 +14,7 @@ import dashboardData from "./data/dashboard.json";
 import reportsData from "./data/reports.json";
 import auditData from "./data/audit.json";
 import kitchenData from "./data/kitchen.json";
+import { isDemoAccount } from "../auth/roles";
 
 // In-memory state so edits persist while browsing in mock mode
 let mockMenuItems = [...menuData];
@@ -99,6 +100,12 @@ export async function handleMockRequest(endpoint, options = {}) {
 
   // 6. Auth: Change Password
   if (path === "/auth/change-password" && method === "POST") {
+    if (isDemoAccount(mockCurrentStaff)) {
+      const err = new Error("Demo account passwords are locked and cannot be changed.");
+      err.code = "DEMO_ACCOUNT_PROTECTED";
+      err.status = 403;
+      throw err;
+    }
     if (body.current_password !== "test" && body.current_password !== "admin123") {
       const err = new Error("Current password is incorrect.");
       err.code = "UNAUTHORIZED";
@@ -183,6 +190,12 @@ export async function handleMockRequest(endpoint, options = {}) {
       throw err;
     }
     const target = mockStaff[index];
+    if (isDemoAccount(target)) {
+      const err = new Error("Permanent demo accounts are locked and cannot be edited or deactivated.");
+      err.code = "DEMO_ACCOUNT_PROTECTED";
+      err.status = 403;
+      throw err;
+    }
     if (body.is_active === false && target.role === "admin") {
       const activeAdmins = mockStaff.filter((s) => s.role === "admin" && s.is_active && s.staff_id !== staffId);
       if (activeAdmins.length === 0) {

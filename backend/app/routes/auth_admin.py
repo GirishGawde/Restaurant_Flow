@@ -175,7 +175,7 @@ def forgot_password():
     if not email:
         raise validation_error("Email address is required.")
 
-    if Config.SUPABASE_URL and Config.SUPABASE_ANON_KEY:
+    if not admin_service.is_protected_demo_account(email=email) and Config.SUPABASE_URL and Config.SUPABASE_ANON_KEY:
         recover_url = f"{Config.SUPABASE_URL}/auth/v1/recover"
         headers = {
             "apikey": Config.SUPABASE_ANON_KEY,
@@ -216,7 +216,17 @@ def reset_password():
     }
 
     try:
+        profile_resp = requests.get(user_url, headers=headers, timeout=8)
+        if profile_resp.status_code == 200:
+            profile_email = profile_resp.json().get("email")
+            if admin_service.is_protected_demo_account(email=profile_email):
+                raise forbidden(
+                    "Demo account passwords are locked and cannot be reset.",
+                    code="DEMO_ACCOUNT_PROTECTED",
+                )
         resp = requests.put(user_url, headers=headers, json={"password": new_password}, timeout=8)
+    except ApiError:
+        raise
     except Exception as e:
         raise ApiError("AUTH_ERROR", f"Failed to contact auth provider: {str(e)}", 500)
 
@@ -236,6 +246,15 @@ def change_password():
     Verifies current password first, then updates via service role.
     """
     current_user = get_current_user()
+    if admin_service.is_protected_demo_account(
+        username=current_user.get("username"),
+        email=current_user.get("email"),
+    ):
+        raise forbidden(
+            "Demo account passwords are locked and cannot be changed.",
+            code="DEMO_ACCOUNT_PROTECTED",
+        )
+
     data = request.get_json(silent=True) or {}
     current_password = data.get("current_password") or ""
     new_password = data.get("new_password") or ""
@@ -329,6 +348,15 @@ def create_staff_account():
 def update_staff_account(staff_id):
     """Updates staff name, phone, role, is_active, and optional new password."""
     current_user = get_current_user()
+    if admin_service.is_protected_demo_account(
+        username=current_user.get("username"),
+        email=current_user.get("email"),
+    ):
+        raise forbidden(
+            "Demo account passwords are locked and cannot be changed.",
+            code="DEMO_ACCOUNT_PROTECTED",
+        )
+
     data = request.get_json(silent=True) or {}
     updated = admin_service.update_staff(
         staff_id=staff_id,

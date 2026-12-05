@@ -21,7 +21,7 @@ import FormField from "../../components/FormField";
 import { useToast } from "../../components/Toast";
 import { useAuth } from "../../auth/AuthContext";
 import { fetchStaff, createStaff, updateStaff } from "../../api/admin";
-import { ROLE_LABELS, ROLES } from "../../auth/roles";
+import { ROLE_LABELS, ROLES, isDemoAccount } from "../../auth/roles";
 import { formatDateTime } from "../../utils/format";
 
 const ROLE_OPTIONS = [
@@ -99,9 +99,16 @@ export function StaffManagement() {
     setFormError("");
   };
 
+  const isSelectedDemo = panelMode === "edit" && isDemoAccount(selectedStaff);
+
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
+
+    if (isSelectedDemo) {
+      setFormError("Permanent demo accounts are locked and cannot be edited.");
+      return;
+    }
 
     if (!formName.trim()) {
       setFormError("Full name is required.");
@@ -160,6 +167,10 @@ export function StaffManagement() {
 
   const handleDeactivate = async () => {
     if (!selectedStaff) return;
+    if (isDemoAccount(selectedStaff)) {
+      setFormError("Permanent demo accounts are locked and cannot be deactivated.");
+      return;
+    }
     try {
       setSaving(true);
       setFormError("");
@@ -280,6 +291,7 @@ export function StaffManagement() {
                   staffList.map((member) => {
                     const isSelected = selectedStaff?.staff_id === member.staff_id;
                     const isSelf = currentAdmin?.staff_id === member.staff_id;
+                    const isDemo = isDemoAccount(member);
                     return (
                       <tr
                         key={member.staff_id}
@@ -291,7 +303,26 @@ export function StaffManagement() {
                         onClick={() => handleSelectEdit(member)}
                       >
                         <td style={{ padding: "12px", fontWeight: 600 }}>
-                          <div>{member.name} {isSelf && <span style={{ fontSize: "0.75rem", color: "var(--color-primary)" }}>(You)</span>}</div>
+                          <div>
+                            {member.name}{" "}
+                            {isSelf && <span style={{ fontSize: "0.75rem", color: "var(--color-primary)" }}>(You)</span>}
+                            {isDemo && (
+                              <span
+                                style={{
+                                  marginLeft: "6px",
+                                  fontSize: "0.7rem",
+                                  fontWeight: 600,
+                                  padding: "2px 6px",
+                                  borderRadius: "999px",
+                                  backgroundColor: "#FEF3C7",
+                                  color: "#92400E",
+                                  border: "1px solid #FDE68A",
+                                }}
+                              >
+                                Demo · Locked
+                              </span>
+                            )}
+                          </div>
                           <div style={{ fontSize: "0.75rem", color: "var(--color-text-muted)", fontWeight: 400 }}>
                             @{member.username}
                           </div>
@@ -319,7 +350,7 @@ export function StaffManagement() {
                             }}
                             style={{ padding: "4px 10px", fontSize: "0.775rem" }}
                           >
-                            Edit
+                            {isDemo ? "View" : "Edit"}
                           </Button>
                         </td>
                       </tr>
@@ -344,6 +375,22 @@ export function StaffManagement() {
               : `Updating permissions for @${selectedStaff?.username}`
           }
         >
+          {isSelectedDemo && (
+            <div
+              style={{
+                padding: "10px 12px",
+                backgroundColor: "#FEF3C7",
+                color: "#92400E",
+                border: "1px solid #FDE68A",
+                borderRadius: "var(--radius-md)",
+                fontSize: "0.825rem",
+                marginBottom: "var(--spacing-md)",
+              }}
+            >
+              Permanent demo account — read-only and protected from edits or deactivation.
+            </div>
+          )}
+
           {formError && (
             <div
               style={{
@@ -368,6 +415,7 @@ export function StaffManagement() {
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
                 placeholder="e.g. Maria Rossi"
+                disabled={isSelectedDemo}
                 style={inputStyle}
               />
             </FormField>
@@ -409,6 +457,7 @@ export function StaffManagement() {
                 value={formPhone}
                 onChange={(e) => setFormPhone(e.target.value)}
                 placeholder="e.g. 555-0105"
+                disabled={isSelectedDemo}
                 style={inputStyle}
               />
             </FormField>
@@ -418,6 +467,7 @@ export function StaffManagement() {
                 id="staffRole"
                 value={formRole}
                 onChange={(e) => setFormRole(e.target.value)}
+                disabled={isSelectedDemo}
                 style={inputStyle}
               >
                 {ROLE_OPTIONS.map((opt) => (
@@ -439,6 +489,7 @@ export function StaffManagement() {
                 value={formPassword}
                 onChange={(e) => setFormPassword(e.target.value)}
                 placeholder={panelMode === "add" ? "Set temporary password" : "New password (optional)"}
+                disabled={isSelectedDemo}
                 style={inputStyle}
               />
             </FormField>
@@ -449,6 +500,7 @@ export function StaffManagement() {
                   <input
                     type="checkbox"
                     checked={formIsActive}
+                    disabled={isSelectedDemo}
                     onChange={(e) => setFormIsActive(e.target.checked)}
                   />
                   <span>Account Active (can sign in)</span>
@@ -456,23 +508,29 @@ export function StaffManagement() {
               </div>
             )}
 
-            <div style={{ display: "flex", gap: "var(--spacing-sm)", marginTop: "var(--spacing-md)" }}>
-              <Button type="submit" variant="primary" disabled={saving} style={{ flex: 1 }}>
-                {saving ? "Saving..." : panelMode === "add" ? "Create account" : "Save changes"}
+            {isSelectedDemo ? (
+              <Button type="button" variant="secondary" onClick={handleAddNew} style={{ width: "100%", marginTop: "var(--spacing-md)" }}>
+                + Create custom staff instead
               </Button>
-
-              {panelMode === "edit" && formIsActive && (
-                <Button
-                  type="button"
-                  variant="danger"
-                  disabled={saving || (currentAdmin?.staff_id === selectedStaff?.staff_id)}
-                  onClick={handleDeactivate}
-                  title={currentAdmin?.staff_id === selectedStaff?.staff_id ? "Cannot deactivate own admin account" : "Deactivate account"}
-                >
-                  Deactivate
+            ) : (
+              <div style={{ display: "flex", gap: "var(--spacing-sm)", marginTop: "var(--spacing-md)" }}>
+                <Button type="submit" variant="primary" disabled={saving} style={{ flex: 1 }}>
+                  {saving ? "Saving..." : panelMode === "add" ? "Create account" : "Save changes"}
                 </Button>
-              )}
-            </div>
+
+                {panelMode === "edit" && formIsActive && (
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={saving || (currentAdmin?.staff_id === selectedStaff?.staff_id)}
+                    onClick={handleDeactivate}
+                    title={currentAdmin?.staff_id === selectedStaff?.staff_id ? "Cannot deactivate own admin account" : "Deactivate account"}
+                  >
+                    Deactivate
+                  </Button>
+                )}
+              </div>
+            )}
           </form>
         </Card>
       </div>

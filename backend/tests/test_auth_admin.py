@@ -45,3 +45,50 @@ def test_menu_items_input_validation():
     res = client.post("/menu-items", json={"name": "Test"})
     assert res.status_code == 401
     assert res.get_json()["error"]["code"] == "UNAUTHORIZED"
+
+
+def test_demo_account_protection(monkeypatch):
+    from contextlib import contextmanager
+    from app.services import admin_service
+
+    app = create_app()
+    client = app.test_client()
+
+    # 1. PATCH /staff/<id> rejects editing/deactivating a permanent demo account (403)
+    class FakeCursor:
+        def execute(self, *args, **kwargs):
+            pass
+
+        def fetchone(self):
+            return {
+                "staff_id": "00000000-0000-0000-0000-000000000002",
+                "username": "asmith",
+                "name": "A. Smith",
+                "email": "asmith@resto.test",
+                "phone": None,
+                "role": "waiter",
+                "is_active": True,
+            }
+
+    @contextmanager
+    def fake_tx():
+        yield FakeCursor()
+
+    monkeypatch.setattr(admin_service, "run_in_transaction", fake_tx)
+
+    res = client.patch(
+        "/staff/00000000-0000-0000-0000-000000000002",
+        headers={"Authorization": "Bearer test-admin-token"},
+        json={"is_active": False},
+    )
+    assert res.status_code == 403
+    assert res.get_json()["error"]["code"] == "DEMO_ACCOUNT_PROTECTED"
+
+    # 2. POST /auth/change-password rejects changing demo account password (403)
+    res_pw = client.post(
+        "/auth/change-password",
+        headers={"Authorization": "Bearer test-waiter-token"},
+        json={"current_password": "password123", "new_password": "newpassword123"},
+    )
+    assert res_pw.status_code == 403
+    assert res_pw.get_json()["error"]["code"] == "DEMO_ACCOUNT_PROTECTED"

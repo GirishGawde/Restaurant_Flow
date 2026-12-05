@@ -10,7 +10,7 @@
 
 import React, { useState } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import { ROLE_LABELS } from "../../auth/roles";
+import { ROLE_LABELS, isDemoAccount } from "../../auth/roles";
 import Card from "../../components/Card";
 import Button from "../../components/Button";
 import FormField from "../../components/FormField";
@@ -19,6 +19,7 @@ import { changePassword } from "../../api/auth";
 
 export function Profile() {
   const { user } = useAuth();
+  const isDemoUser = isDemoAccount(user);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -29,6 +30,11 @@ export function Profile() {
   const handlePasswordChange = async (e) => {
     e.preventDefault();
     setMessage({ text: "", type: "" });
+
+    if (isDemoUser) {
+      setMessage({ text: "Demo account credentials are locked and cannot be changed.", type: "error" });
+      return;
+    }
 
     if (!currentPassword) {
       setMessage({ text: "Please enter your current password.", type: "error" });
@@ -139,6 +145,22 @@ export function Profile() {
             Keep your account secure by using at least 8 characters.
           </p>
 
+          {isDemoUser && (
+            <div
+              style={{
+                padding: "10px 12px",
+                borderRadius: "var(--radius-md)",
+                fontSize: "0.825rem",
+                marginBottom: "var(--spacing-md)",
+                backgroundColor: "#FEF3C7",
+                color: "#92400E",
+                border: "1px solid #FDE68A",
+              }}
+            >
+              Demo account passwords are locked and cannot be changed in the live demo.
+            </div>
+          )}
+
           {message.text && (
             <div
               style={{
@@ -163,6 +185,7 @@ export function Profile() {
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 placeholder="Enter current password"
+                disabled={isDemoUser}
                 style={inputStyle}
               />
             </FormField>
@@ -174,6 +197,7 @@ export function Profile() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Enter new password"
+                disabled={isDemoUser}
                 style={inputStyle}
               />
             </FormField>
@@ -185,12 +209,13 @@ export function Profile() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter new password"
+                disabled={isDemoUser}
                 style={inputStyle}
               />
             </FormField>
 
-            <Button type="submit" variant="primary" disabled={loading} style={{ marginTop: "var(--spacing-sm)" }}>
-              {loading ? "Updating..." : "Update Password"}
+            <Button type="submit" variant="primary" disabled={loading || isDemoUser} style={{ marginTop: "var(--spacing-sm)" }}>
+              {isDemoUser ? "Password Locked (Demo Account)" : loading ? "Updating..." : "Update Password"}
             </Button>
           </form>
         </Card>

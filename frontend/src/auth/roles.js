@@ -37,3 +37,19 @@ export const HOME_ROUTES = {
 export function getHomeRouteForRole(role) {
   return HOME_ROUTES[role] || "/login";
 }
+
+export const PROTECTED_DEMO_USERNAMES = ["jlee", "asmith", "mchen", "krao", "mrossi"];
+
+/**
+ * Returns true if the staff/user object belongs to a permanent locked demo account.
+ */
+export function isDemoAccount(account) {
+  if (!account) return false;
+  if (account.is_demo) return true;
+  const username = (account.username || "").trim().toLowerCase();
+  const email = (account.email || "").trim().toLowerCase();
+  return (
+    PROTECTED_DEMO_USERNAMES.includes(username) ||
+    PROTECTED_DEMO_USERNAMES.some((u) => email === `${u}@resto.test`)
+  );
+}

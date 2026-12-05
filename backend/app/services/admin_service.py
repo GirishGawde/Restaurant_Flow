@@ -12,11 +12,20 @@ import requests
 from app.config import Config
 from app.db import run_in_transaction
 from app.auth import invalidate_auth_cache
-from app.errors import ApiError, conflict, not_found, validation_error, bad_request
+from app.errors import ApiError, conflict, forbidden, not_found, validation_error, bad_request
 
 VALID_ROLES = {"admin", "waiter", "chef", "cashier"}
 VALID_CATEGORIES = {"Starters", "Mains", "Sides", "Drinks", "Desserts"}
 VALID_MENU_STATUSES = {"active", "sold_out", "inactive"}
+PROTECTED_DEMO_USERNAMES = {"jlee", "asmith", "mchen", "krao", "mrossi"}
+PROTECTED_DEMO_EMAILS = {f"{u}@resto.test" for u in PROTECTED_DEMO_USERNAMES}
+
+
+def is_protected_demo_account(username=None, email=None):
+    """Returns True when username or email belongs to a permanent demo account."""
+    uname = (username or "").strip().lower()
+    mail = (email or "").strip().lower()
+    return uname in PROTECTED_DEMO_USERNAMES or mail in PROTECTED_DEMO_EMAILS
 
 
 # =====================================================================
@@ -62,6 +71,7 @@ def list_staff(role=None, search=None, active=None):
         item["staff_id"] = str(item["staff_id"])
         if item.get("last_login"):
             item["last_login"] = item["last_login"].isoformat()
+        item["is_demo"] = is_protected_demo_account(item.get("username"), item.get("email"))
         staff_list.append(item)
 
     return staff_list
@@ -185,6 +195,12 @@ def update_staff(staff_id, current_user, name=None, phone=None, role=None, is_ac
         raise not_found(f"Staff member with id '{staff_id}' not found.")
 
     staff_dict = dict(staff)
+    if is_protected_demo_account(staff_dict.get("username"), staff_dict.get("email")):
+        raise forbidden(
+            "Permanent demo accounts are locked and cannot be edited, demoted, or deactivated.",
+            code="DEMO_ACCOUNT_PROTECTED",
+        )
+
     target_is_admin = staff_dict["role"] == "admin"
     is_self = str(staff_dict["staff_id"]) == str(current_user["staff_id"])
 
