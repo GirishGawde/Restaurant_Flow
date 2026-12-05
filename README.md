@@ -6,7 +6,7 @@ A database-centric restaurant system covering the full order lifecycle: table, o
 
 ## Live Website
 
-- **Live App:** https://restaurant-flow-six.vercel.app
+- **Website link :** https://restaurant-flow-six.vercel.app
 
 ## Team
 

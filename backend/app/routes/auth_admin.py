@@ -18,12 +18,13 @@ Flask routes for:
     * GET   /menu-items
     * POST  /menu-items
     * PATCH /menu-items/<int:item_id>
-- Temporary Endpoints:
-    * GET   /stations (temporary until Diya implements Module 3)
+- Admin Analytics & Audit:
+    * GET   /dashboard
+    * GET   /reports
+    * GET   /audit-log
+    * GET   /audit-log/verify
+- Diagnostic:
     * GET   /test/menu (database test)
-
-TODO: Routes for /dashboard, /reports/*, and /audit-log/* will be connected once the
-corresponding database views (08_audit.sql and 09_reports.sql) are deployed.
 """
 
 from flask import Blueprint, request, jsonify

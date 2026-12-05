@@ -3,10 +3,10 @@
 All routes belong to the Flask backend. React only talks to Flask. This file lets the frontend and backend be built at the same time: build screens against these shapes (with mocks), then switch to the real API.
 
 ## Conventions
-- Base URL: `http://localhost:5000` (set in `VITE_API_URL`)
+- Base URL: `http://localhost:5000` locally, or the deployed Render API URL (set via `VITE_API_URL`)
 - Format: JSON requests and responses
-- Auth: `Authorization: Bearer <access token>` on every route except login and password reset
-- Money: numbers with 2 decimals (for example `63.50`); times: ISO 8601 strings
+- Auth: `Authorization: Bearer <access token>` on every protected route (role enforced via `@require_role`)
+- Money: numbers with 2 decimals (for example `63.50`), formatted in INR (`₹`) in the UI; times: ISO 8601 strings
 - IDs: numbers, except `staff_id` (uuid string)
 
 ### Error format
@@ -35,8 +35,9 @@ Every write on an order sends the `version` it last saw (`expected_version`). If
 ## Module 1: Auth and Admin (Girish)
 | Method | Path | Role | Purpose |
 |---|---|---|---|
+| GET | /health | public | health check |
+| GET | /test/menu | public | database connection verification |
 | POST | /auth/login | public | username, password, chosen role; returns token and user |
-| POST | /auth/logout | any | end session |
 | GET | /auth/me | any | current user and role |
 | POST | /auth/forgot-password | public | send reset email |
 | POST | /auth/reset-password | public | set new password |
@@ -44,29 +45,29 @@ Every write on an order sends the `version` it last saw (`expected_version`). If
 | GET, POST, PATCH | /staff | admin | list, create, edit, deactivate staff |
 | GET, POST, PATCH | /menu-items | admin | manage menu (screen 17) |
 | GET | /dashboard | admin | cards, table status, active orders, kitchen load |
-| GET | /reports/sales, /reports/best-sellers, /reports/turnover, /reports/waiters | admin | report data (date range and section filters) |
-| GET | /reports/export | admin | CSV |
-| GET | /audit-log | admin | filters: user, table, date; paged |
-| GET | /audit-log/export | admin | export |
-| GET | /audit-log/verify | admin | check the hash chain |
-| GET | /orders/<id>/history | waiter, cashier, admin | readable history lines |
+| GET | /reports | admin | sales by day, best sellers, waiter performance (`date_range`, `section` params; CSV exported client-side) |
+| GET | /audit-log | admin | filters: `user`, `table`, `date`; paginated (JSON exported client-side) |
+| GET | /audit-log/verify | admin | check SHA-256 hash chain via `verify_audit_chain()` |
+
+*(Client-side logout clears `sessionStorage` in `AuthContext.jsx`.)*
 
 ## Module 2: Waiter (Ayush)
 | Method | Path | Purpose |
 |---|---|---|
-| GET | /tables | tables with section, seats, status, last activity |
+| GET | /tables | tables with section, seats, status, active order info |
 | POST | /tables/<id>/mark-clean | needs_cleaning to free |
-| GET | /menu | menu with search (name, category, ingredient) and category filter |
-| POST | /orders | open order: table_id, guests, notes |
-| GET | /orders | my orders: status filter, search, date, waiter |
-| GET | /orders/<id> | order with items, totals, version |
-| POST | /orders/<id>/items | add item (draft): item_id, quantity, notes, expected_version |
-| PATCH | /orders/<id>/items/<item_id> | change quantity or note |
-| DELETE | /orders/<id>/items/<item_id> | cancel item |
-| POST | /orders/<id>/send-to-kitchen | draft to sent: expected_version |
+| GET | /menu | menu with search and category filter |
+| POST | /orders | open order: `table_id`, `guests`, `notes` |
+| GET | /orders | orders list: `waiter_id`, `status`, `search`, `date` filters |
+| GET | /orders/<id> | order with items, history, totals, version |
+| POST | /orders/<id>/items | add item (draft): `item_id`, `quantity`, `notes`, `expected_version` |
+| PATCH | /orders/<id>/items/<item_id> | change quantity or note (`expected_version`) |
+| DELETE | /orders/<id>/items/<item_id> | cancel item (`expected_version`) |
+| POST | /orders/<id>/send-to-kitchen | draft to sent: `expected_version` |
 | POST | /orders/<id>/lock | take the edit lock (30 s timeout) |
 | POST | /orders/<id>/request-bill | bill requested |
 | POST | /orders/<id>/cancel | cancel order |
+| POST | /orders/merge | deadlock-free merge of two active orders |
 
 ## Module 3: Kitchen (Diya)
 | Method | Path | Purpose |
@@ -97,4 +98,4 @@ Every write on an order sends the `version` it last saw (`expected_version`). If
 The kitchen display and the dashboard refresh by polling every 10 seconds. Supabase Realtime is an optional upgrade.
 
 ## Mock mode (frontend)
-With `VITE_USE_MOCKS=true` the files in `frontend/src/api/` return JSON from `frontend/src/mocks/data/` in the same shapes as above. Turn mocks off per module when its real routes are ready.
+With `VITE_USE_MOCKS=false` (production & connected local mode), all modules communicate with the Flask REST API. Setting `VITE_USE_MOCKS=true` routes requests through `frontend/src/mocks/mockApi.js` and `waiterMockStore.js` for offline UI demos.

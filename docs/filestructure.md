@@ -1,14 +1,19 @@
 # File Structure
 
 ```
-restaurant-order-flow/
+Restaurant_Order_Flow/
 ├── README.md
+├── database.sql
 ├── .gitignore
+├── Report/                       final project report & live screenshots
+│   ├── Final_Project_Report.md
+│   └── images/                   wireframe.png + 01_login.png .. 09_cashier_bills.png
 ├── docs/                         project documents (this folder)
 │   ├── project.md  module.md  phases.md  filestructure.md
 │   ├── database.md  api.md  screens.md  setup.md
 │   ├── github-workflow.md  decisions.md
-│   └── figma/                    exported screenshots (optional)
+│   ├── Team_Work_Plan_and_Implementation_Guide.docx
+│   └── figma/                    exported Figma wireframes
 │
 ├── sql/                          database scripts, run in numeric order
 │   ├── 01_admin_base.sql         Girish
@@ -21,20 +26,19 @@ restaurant-order-flow/
 │   ├── 08_audit.sql              Girish
 │   ├── 09_reports.sql            Girish
 │   └── demos/                    concurrency demo scripts
-│       ├── ayush_lost_update.py
+│       ├── 04_concurrency_demos.sql
 │       ├── diya_dirty_read.py
-│       ├── sakshi_double_close.py
-│       └── girish_phantom_read.py
+│       └── diya_double_update.py
 │
-├── backend/                      Flask API
-│   ├── run.py                    starts the app
-│   ├── requirements.txt
+├── backend/                      Flask API (deployed on Render)
+│   ├── run.py                    starts the app locally
+│   ├── requirements.txt          Flask, psycopg2-binary, gunicorn, etc.
 │   ├── .env.example
 │   ├── app/
-│   │   ├── __init__.py           create_app(), registers blueprints
-│   │   ├── config.py             loads .env
-│   │   ├── db.py                 get_connection(), run_in_transaction(isolation)
-│   │   ├── auth.py               token check, @require_role(...)
+│   │   ├── __init__.py           create_app(), dynamic CORS, registers blueprints
+│   │   ├── config.py             loads backend/.env
+│   │   ├── db.py                 ThreadedConnectionPool, get_connection(), run_in_transaction()
+│   │   ├── auth.py               token verification cache, @require_role(...)
 │   │   ├── errors.py             409 conflict, 422 validation, error format
 │   │   ├── routes/
 │   │   │   ├── auth_admin.py     Girish
@@ -46,42 +50,35 @@ restaurant-order-flow/
 │   │       ├── waiter_service.py
 │   │       ├── kitchen_service.py
 │   │       └── cashier_service.py
-│   └── tests/
+│   └── tests/                    27 pytest tests (health, auth_admin, waiter, kitchen, cashier)
 │
-└── frontend/                     React (Vite)
+└── frontend/                     React + Vite SPA (deployed on Vercel)
     ├── package.json
+    ├── vite.config.js
+    ├── vercel.json               SPA fallback rewrite to /index.html
     ├── .env.example
     ├── index.html
+    ├── cashier/                  Module 4 Cashier UI (Sakshi)
+    │   ├── CashierApp.jsx  OpenBills.jsx  BillPayment.jsx  SplitBill.jsx
+    │   ├── PaymentConfirmation.jsx  cashierApi.js  cashier.css  mockData.js
     └── src/
         ├── main.jsx
-        ├── App.jsx               routes
-        ├── api/                  one file per module
-        │   ├── client.js         fetch wrapper, token header, error handling
-        │   ├── auth.js  admin.js  waiter.js  kitchen.js  cashier.js
-        ├── auth/
-        │   ├── AuthContext.jsx   current user and role
-        │   ├── ProtectedRoute.jsx
-        │   └── roles.js          role names and home routes
-        ├── components/           shared UI (Girish owns; others request changes)
-        │   ├── TopBar.jsx  Button.jsx  Card.jsx  StatusPill.jsx
-        │   ├── DataTable.jsx  Modal.jsx  Toast.jsx  FormField.jsx
-        ├── layouts/
-        │   └── RoleLayout.jsx    top bar + page area
+        ├── App.jsx               routes across all 4 modules
+        ├── api/                  client.js + auth.js  admin.js  waiter.js  kitchen.js  cashier.js
+        ├── auth/                 AuthContext.jsx  ProtectedRoute.jsx  roles.js
+        ├── components/           TopBar.jsx  Button.jsx  Card.jsx  StatusPill.jsx
+        │                         DataTable.jsx  Modal.jsx  Toast.jsx  FormField.jsx
+        ├── layouts/              RoleLayout.jsx  WaiterLayout.jsx
         ├── pages/
         │   ├── auth/             Login, ForgotPassword, ResetPassword, Profile
         │   ├── admin/            Dashboard, MenuManagement, StaffManagement, Reports, AuditLog
-        │   ├── waiter/           TableMap, OpenOrder, MenuBrowser, OrderPanel, MyOrders,
-        │   │                     ConflictDialog, LockWaitDialog, DiscountDialog
-        │   ├── kitchen/          KitchenDisplay, TicketDetail, (DemoScreen)
-        │   └── cashier/          BillPayment, SplitBill, PaymentConfirmation
-        ├── hooks/                usePolling.js, useApi.js
-        ├── mocks/                sample JSON so screens work before the API is ready
-        │   ├── data/             menu.json, tables.json, orders.json, tickets.json, bills.json
-        │   └── mockApi.js
-        ├── styles/
-        │   ├── tokens.css        colours, spacing, fonts from Figma
-        │   └── global.css
-        └── utils/                format.js (money, time), constants.js
+        │   ├── waiter/           TableMap, OpenNewOrder, MenuBrowser, OrderPanel, MyOrders,
+        │   │                     components/ (ApplyDiscountModal, ConflictModal, LockWaitModal)
+        │   └── kitchen/          KitchenDisplay, TicketDetail, StationsManagement, KitchenConcurrencyDemo
+        ├── hooks/                usePolling.js  useApi.js
+        ├── mocks/                mockApi.js  waiterMockStore.js  data/*.json
+        ├── styles/               tokens.css  global.css
+        └── utils/                format.js (INR ₹ formatting, time)
 ```
 
 ## Ownership rules

@@ -45,11 +45,12 @@ Figma file: https://www.figma.com/design/M6szg4Q7X3OFDoLlizg78N/DBMS-project
 - Only one promotion per order.
 - Prices include tax; no tax line.
 - Kitchen display refreshes every 10 seconds. Timer colours: green under 10 min, amber 10 to 15, red over 15.
-- After payment the table shows Needs Attention until a waiter marks it clean.
+- After payment the table shows `Needs Cleaning` until a waiter clicks **Mark as Clean** (which sets it back to `Free`).
+- Prices are displayed in INR (`₹`) and include tax; no separate tax line.
 - Print receipt uses the browser print; email receipt is simulated.
 
-## Not in Figma yet
-- A way to mark a table clean (button on a Needs Attention table, screen 4)
-- Reserving a table (status exists; nothing sets it except admin)
-- Promotion management screen (promotions are seed data for now)
-- Two-waiter concurrency demo screen (Diya)
+## Additional Implemented Screens (Beyond Original Figma)
+- **Mark Table Clean** action on `Needs Cleaning` tables (`TableMap.jsx`, Screen 4)
+- **Open Bills List** landing view for Cashier (`/cashier/bills`, `OpenBills.jsx`)
+- **Kitchen Stations Management** (`/kitchen/stations`, `StationsManagement.jsx`)
+- **Two-Waiter Concurrency Demo** (`/kitchen/demo`, `KitchenConcurrencyDemo.jsx`)

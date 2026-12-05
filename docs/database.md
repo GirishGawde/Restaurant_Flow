@@ -15,7 +15,7 @@ Each member designs their own tables (columns, types, constraints, indexes) insi
 
 Run order: 01 and 02 (either order), then 03, then 04, then 05 and 06, then 07, 08, 09.
 
-**Status:** 01, 02 and 03 are done and live on the shared project.
+**Status:** All SQL files (`01` through `09`) are completed and live on the shared Supabase project.
 
 ## Shared keys (must match exactly)
 Primary keys are named `<table>_id` and are `bigint` identity, except `staff_id`, a `uuid` equal to the Supabase Auth user id.
@@ -78,5 +78,5 @@ Screen labels for tickets: New, Preparing, Ready to serve, Done.
 
 ## Important notes
 - `current_staff_role()` is used instead of `current_role()`, because `CURRENT_ROLE` is a reserved word in PostgreSQL.
-- Flask connects with the database connection string, which bypasses RLS. Flask must also check roles.
+- Flask connects with a `psycopg2` `ThreadedConnectionPool` on session pooler port `5432` (required for explicit isolation levels and `FOR UPDATE` row locks), which bypasses RLS, so Flask also enforces roles via `@require_role`.
 - Prices include tax. There is no tax column.

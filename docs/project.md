@@ -50,10 +50,10 @@ These problems are solved at the database level, not only with application check
 ## 7. Technology Stack
 | Layer | Choice | Notes |
 |---|---|---|
-| Frontend | React (Vite) | Calls the Flask API |
-| Backend | Python Flask + psycopg2 | Controls transactions and isolation levels |
-| Database | Supabase (PostgreSQL) | One shared project; SQL Editor for scripts |
-| Auth | Supabase Auth | Login by username mapped to the staff email |
+| Frontend | React 18 + Vite 6 | SPA deployed on Vercel (`https://restaurant-flow-six.vercel.app`); calls Flask API |
+| Backend | Python Flask 3 + psycopg2 (`ThreadedConnectionPool`) + Gunicorn | Deployed on Render; controls transactions, isolation levels, and auth caching |
+| Database | Supabase (PostgreSQL) | Shared project (`sql/01`–`09`); tables, triggers, views, RLS, SHA-256 audit |
+| Auth | Supabase Auth | Username mapped to staff email + JWT Bearer verification |
 | Version control | GitHub | One repository, four collaborators |
 
 The Supabase JavaScript client cannot run multi-statement transactions or set an isolation level. Anything concurrency-sensitive lives in PostgreSQL functions or in Flask with psycopg2, never directly in React.
@@ -85,10 +85,10 @@ The Supabase JavaScript client cannot run multi-statement transactions or set an
 
 Each scenario has a script in `sql/demos/` that runs two sessions with deliberate delays, before and after the fix.
 
-## 10. Deliverables
-1. Working system (database, backend, frontend)
-2. Concurrency demo scripts with before/after output
-3. Performance report (indexes, `EXPLAIN ANALYZE`)
-4. Audit log with verifiable hash chain
+## 10. Deliverables (Completed)
+1. Working deployed system (Supabase PostgreSQL, Flask on Render, React on Vercel)
+2. Concurrency demo scripts in `sql/demos/` + interactive `KitchenConcurrencyDemo` screen
+3. Connection pooling & auth caching latency optimization + `27` passing `pytest` tests
+4. Tamper-evident `audit_log` with verifiable SHA-256 hash chain (`verify_audit_chain()`)
 5. Figma wireframes (20 screens + 3 state variants)
-6. Final report, diagrams, demo script
+6. Final report with live screenshots ([Report/Final_Project_Report.md](../Report/Final_Project_Report.md))

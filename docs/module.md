@@ -16,10 +16,10 @@ Module order of dependency: Module 1 (base) and Module 3 stations feed Module 2,
 | SQL files | `01_admin_base.sql`, `03_menu_admin.sql`, `07_security_rls.sql`, `08_audit.sql`, `09_reports.sql` |
 | DB logic | `current_staff_role()`, Row Level Security policies per role, `audit_trigger_fn()` with hash chain, `verify_audit_chain()` |
 | Views | `v_table_status`, `v_active_orders`, `v_order_history`, `v_sales_by_day`, `v_best_sellers`, `v_table_turnover`, `v_waiter_performance` |
-| API | `/auth/*`, `/staff`, `/menu-items`, `/dashboard`, `/reports/*`, `/audit-log/*`, `/orders/<id>/history` |
+| API | `/auth/*`, `/staff`, `/menu-items`, `/dashboard`, `/reports`, `/audit-log`, `/audit-log/verify`, `/health`, `/test/menu` |
 | Screens | 1 Login, 2 Forgot password, 2.1 Reset password, 3 Profile, 16 Dashboard, 17 Menu management, 18 Staff management, 19 Reports, 20 Audit log |
-| Shared work | Flask app skeleton, DB connection helper, React app shell, auth context, shared UI components, API client |
-| Demos | Phantom read (`SERIALIZABLE` fix), audit tamper detection, `EXPLAIN ANALYZE` index comparison |
+| Shared work | Flask app skeleton, `ThreadedConnectionPool` DB helper, token cache auth, React app shell, auth context, shared UI components, API client |
+| Demos | Phantom read (`SERIALIZABLE` fix), audit tamper detection (`verify_audit_chain()`), query optimization |
 | Done when | Each role logs in and sees only what it should; audit log records other modules' changes and the chain verifies; report views return correct numbers |
 
 ---
@@ -52,11 +52,11 @@ Module order of dependency: Module 1 (base) and Module 3 stations feed Module 2,
 | DB logic | `create_ticket_for_item` (on draft to sent), `cancel_ticket_for_item`, `update_ticket_status`, `advance_order_tickets`, `check_order_all_served` |
 | Views | `v_kitchen_board`, `v_ticket_history`, `v_station_prep_time`, `v_kitchen_load` |
 | API | `/stations`, `/kitchen/board`, `/kitchen/orders/<id>/ticket`, `/kitchen/orders/<id>/advance`, `/kitchen/tickets/<id>/status`, `/kitchen/tickets/<id>/issue`, `/kitchen/stats` |
-| Screens | 11 Kitchen display, 12 Ticket detail, plus the two-waiter concurrency demo screen (not in Figma yet) |
-| Demos | Dirty read, two chefs on one ticket, whole-card update versus single-item update |
+| Screens | 11 Kitchen display, 12 Ticket detail, Stations Management (`/kitchen/stations`), and Two-Waiter Concurrency Demo (`/kitchen/demo`) |
+| Demos | Dirty read (`diya_dirty_read.py`), two chefs on one ticket (`diya_double_update.py`), whole-card vs single-item update |
 | Done when | Sending items creates tickets at the right station; illegal status jumps are rejected by the database; serving the last ticket marks the order served automatically |
 
-Note: station `02_stations.sql` was drafted by Girish to unblock the menu. Diya owns it and may change it, keeping the table name `station` and key `station_id`.
+Note: `02_stations.sql` and `05_kitchen_tickets.sql` are deployed and integrated with `/stations` and `/kitchen/*` routes in `kitchen.py`.
 
 ---
 
